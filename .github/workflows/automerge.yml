@@ -8,4 +8,4 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: yxtay/.github/.github/workflows/automerge.yml@df401b5b0ecb519a7b6115461cd7daef9b1fa9b1 # main
+    uses: yxtay/.github/.github/workflows/automerge.yml@56171aae5e9fe0ceb4e61c5a916bfd02fef8bb05 # main
