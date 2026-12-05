@@ -14,7 +14,7 @@ jobs:
       pull-requests: write
       security-events: write
       statuses: write
-    uses: yxtay/.github/.github/workflows/megalinter.yml@df401b5b0ecb519a7b6115461cd7daef9b1fa9b1 # main
+    uses: yxtay/.github/.github/workflows/megalinter.yml@56171aae5e9fe0ceb4e61c5a916bfd02fef8bb05 # main
     with:
       run-ci_light: false
       run-python: true
