@@ -39,16 +39,16 @@ class Query(bentoml.IODescriptor):
         item_ids: List of item ids to base recommendations on.
         item_texts: List of item texts to base recommendations on.
         input_embeds: Precomputed item embeddings.
-        exclude_item_ids: List of item ids to exclude from results.
-        top_k: Maximum number of results to return.
+        exclude_ids: List of item ids to exclude from results.
+        limit: Maximum number of results to return.
     """
 
     embedding: NumpyArrayType | None = None
     item_ids: list[str] | None = None
     item_texts: list[str] | None = None
     input_embeds: NumpyArrayType | None = None
-    exclude_item_ids: list[str] | None = None
-    top_k: int = settings.top_k
+    exclude_ids: list[str] | None = None
+    limit: int = settings.top_k
 
 
 class UserQuery(pydantic.BaseModel):
@@ -87,6 +87,7 @@ packages = [
     "loguru",
     "pylance",
     "sentence-transformers[onnx]",
+    "sqlalchemy",
 ]
 IMAGE = bentoml.images.Image().python_packages(*packages)
 ENVS = [{"name": "UV_NO_CACHE", "value": "1"}]
@@ -153,28 +154,28 @@ class ItemIndex:
         assert query.embedding is not None
         results = self.index.search(
             query.embedding,
-            exclude_item_ids=query.exclude_item_ids,
-            top_k=query.top_k,
+            exclude_ids=query.exclude_ids,
+            limit=query.limit,
         )
         return pydantic.TypeAdapter(list[ItemCandidate]).validate_python(
-            [prefix_row(row, "item") for row in results.to_list()]
+            [prefix_row(row, "item") for row in results.to_pylist()]
         )
 
     @bentoml.api()
     @logger.catch(reraise=True)
     def get_id(self, item_id: str) -> ItemQuery:
-        result = self.index.get_id(item_id)
+        result = self.index.get_ids([item_id]).to_pylist()
         if len(result) == 0:
             msg = f"item not found: {item_id = }"
             raise NotFound(msg)
-        return ItemQuery.model_validate(prefix_row(result, "item"))
+        return ItemQuery.model_validate(prefix_row(result[0], "item"))
 
     @bentoml.api()
     @logger.catch(reraise=True)
     def get_ids(self, item_ids: list[str]) -> dict[str, ItemQuery]:
         results = self.index.get_ids(item_ids)
         results = pydantic.TypeAdapter(list[ItemQuery]).validate_python(
-            [prefix_row(row, "item") for row in results.to_list()]
+            [prefix_row(row, "item") for row in results.to_pylist()]
         )
         return {item.item_id: item for item in results}
 
@@ -195,11 +196,11 @@ class UserIndex:
     @bentoml.api()
     @logger.catch(reraise=True)
     def get_id(self, user_id: str) -> UserQuery:
-        result = self.index.get_id(user_id)
+        result = self.index.get_ids([user_id]).to_pylist()
         if len(result) == 0:
             msg = f"user not found: {user_id = }"
             raise NotFound(msg)
-        return UserQuery.model_validate(prefix_row(result, "user"))
+        return UserQuery.model_validate(prefix_row(result[0], "user"))
 
 
 @bentoml.service(image=IMAGE, envs=ENVS, workers="cpu_count")
@@ -214,8 +215,8 @@ class Service:
     async def recommend_with_query(self, query: Query) -> list[ItemCandidate]:
         query = await self.process_query(query)
         query = await self.embed_query(query)
-        query.exclude_item_ids = [
-            *(query.exclude_item_ids or []),
+        query.exclude_ids = [
+            *(query.exclude_ids or []),
             *(query.item_ids or []),
         ]
         if query.embedding is None:
@@ -252,8 +253,8 @@ class Service:
     async def recommend_with_item_id(
         self,
         item_id: str,
-        exclude_item_ids: list[str] | None = None,
-        top_k: int = settings.top_k,
+        exclude_ids: list[str] | None = None,
+        limit: int = settings.top_k,
     ) -> list[ItemCandidate]:
         item = await self.item_id(item_id)
         query = Query(
@@ -262,8 +263,8 @@ class Service:
             input_embeds=item.embedding[None, :]
             if item.embedding is not None
             else None,
-            exclude_item_ids=exclude_item_ids,
-            top_k=top_k,
+            exclude_ids=exclude_ids,
+            limit=limit,
         )
         return await self.recommend_with_query(query)
 
@@ -272,8 +273,8 @@ class Service:
     async def recommend_with_user_id(
         self,
         user_id: str,
-        exclude_item_ids: list[str] | None = None,
-        top_k: int = settings.top_k,
+        exclude_ids: list[str] | None = None,
+        limit: int = settings.top_k,
     ) -> list[ItemCandidate]:
         user = await self.user_id(user_id)
         item_ids: list[str] = []
@@ -288,8 +289,8 @@ class Service:
         query = Query(
             item_ids=item_ids,
             item_texts=item_texts,
-            exclude_item_ids=exclude_item_ids,
-            top_k=top_k,
+            exclude_ids=exclude_ids,
+            limit=limit,
         )
         return await self.recommend_with_query(query)
 

@@ -32,8 +32,8 @@ def test_validation_step(datamodule) -> None:
     module = RecommenderLightningModule(config)
     module.items_dataset = datamodule.items_dataset
     module.configure_model()
-    module.items_index.index_data(datamodule.items_dataset)
-    module.users_index.index_data(datamodule.users_dataset)
+    module.items_index.index_data(datamodule.items_dataset.data.table)
+    module.users_index.index_data(datamodule.users_dataset.data.table)
 
     val_batch = next(iter(datamodule.val_dataloader()))
     # Validation step expects a single row from the dataloader in this implementation

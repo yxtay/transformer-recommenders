@@ -56,20 +56,20 @@ def test_queries(service: type[bentoml.Service[Any]]) -> None:
         exclude=exclude_fields
     ), f"{example_user = } != {EXAMPLE_USER = }"
 
-    top_k = 5
+    limit = 5
     item_recs = test_bento(
-        service, "recommend_with_item_id", {"item_id": "1", "top_k": top_k}
+        service, "recommend_with_item_id", {"item_id": "1", "limit": limit}
     )
     item_recs = pydantic.TypeAdapter(list[ItemCandidate]).validate_python(item_recs)
     rich.print(item_recs)
-    assert len(item_recs) == top_k, f"{len(item_recs) = } != {top_k}"
+    assert len(item_recs) == limit, f"{len(item_recs) = } != {limit}"
 
     user_recs = test_bento(
-        service, "recommend_with_user_id", {"user_id": "1", "top_k": top_k}
+        service, "recommend_with_user_id", {"user_id": "1", "limit": limit}
     )
     user_recs = pydantic.TypeAdapter(list[ItemCandidate]).validate_python(user_recs)
     rich.print(user_recs)
-    assert len(user_recs) == top_k, f"{len(user_recs) = } != {top_k}"
+    assert len(user_recs) == limit, f"{len(user_recs) = } != {limit}"
 
 
 def main(ckpt_path: str = "") -> None:
