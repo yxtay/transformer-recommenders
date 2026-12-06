@@ -32,6 +32,7 @@ with pre-trained sentence-transformer item embeddings.
 
 **Core components in `xfmr_rec/`:**
 
+- `settings.py` — pydantic-settings defaults (`XFMR_REC_` env prefix)
 - `ml_1m.py` — MovieLens download and Parquet conversion
 - `datamodule.py` — `SeqDataset`, `SeqDataModuleConfig` and `SeqDataModule` (Lightning DataModule)
 - `models.py` — `ModelConfig` (pydantic), and `RecommenderModel` (sequential transformer)

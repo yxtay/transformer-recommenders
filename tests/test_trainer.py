@@ -1,28 +1,6 @@
-import pytest
 import torch
 
-from xfmr_rec.datamodule import SeqDataModule, SeqDataModuleConfig
 from xfmr_rec.trainer import LightningConfig, RecommenderLightningModule
-
-
-@pytest.fixture(scope="module")
-def datamodule():
-    config = SeqDataModuleConfig(num_workers=0, batch_size=2)
-    dm = SeqDataModule(config)
-    dm.prepare_data()
-    dm.setup()
-    return dm
-
-
-def test_data_module(datamodule) -> None:
-    assert datamodule.items_dataset is not None
-    assert datamodule.users_dataset is not None
-
-    batch = next(iter(datamodule.train_dataloader()))
-    assert "history_item_idx" in batch
-    assert "pos_item_idx" in batch
-    assert "neg_item_idx" in batch
-    assert batch["history_item_idx"].shape[0] == 2
 
 
 def test_model_forward(datamodule) -> None:
