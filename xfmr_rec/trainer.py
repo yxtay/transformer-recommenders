@@ -24,6 +24,7 @@ from xfmr_rec.settings import settings
 if TYPE_CHECKING:
     import datasets
     import numpy as np
+    import pyarrow as pa
     from mlflow.tracking import MlflowClient
 
     from xfmr_rec.datamodule import SeqBatch
@@ -177,26 +178,26 @@ class RecommenderLightningModule(lp.LightningModule):
         self,
         item_ids: list[str],
         *,
-        top_k: int = 0,
-        exclude_item_ids: list[str] | None = None,
-    ) -> datasets.Dataset:
+        limit: int = 0,
+        exclude_ids: list[str] | None = None,
+    ) -> pa.Table:
         """Return nearest-neighbour recommendations for given item ids.
 
         Args:
             item_ids (list[str]): Item ids used as queries.
-            top_k (int, optional): Number of results to return.
-            exclude_item_ids (list[str] | None, optional): Item ids to
+            limit (int, optional): Number of results to return.
+            exclude_ids (list[str] | None, optional): Item ids to
                 exclude from results.
 
         Returns:
-            datasets.Dataset: Search results from the items index.
+            pa.Table: Search results from the items index.
         """
         assert self.model is not None
         embedding = self.model.encode(item_ids).numpy(force=True)
         return self.items_index.search(
             embedding,
-            exclude_item_ids=exclude_item_ids,
-            top_k=top_k or self.config.top_k,
+            exclude_ids=exclude_ids,
+            limit=limit or self.config.top_k,
         )
 
     def compute_losses(self, batch: SeqBatch) -> dict[str, torch.Tensor]:
@@ -266,7 +267,7 @@ class RecommenderLightningModule(lp.LightningModule):
         """
         recs = self.predict_step(row)
         metrics = compute_retrieval_metrics(
-            rec_ids=recs["id"][:],
+            rec_ids=recs["id"].to_pylist(),
             target_ids=row["target"]["item_id"][
                 row["target"]["label"].tolist()
             ].tolist(),
@@ -293,15 +294,15 @@ class RecommenderLightningModule(lp.LightningModule):
         self.log_dict(metrics, batch_size=1)
         return metrics
 
-    def predict_step(self, row: dict[str, dict[str, np.ndarray]]) -> datasets.Dataset:
+    def predict_step(self, row: dict[str, dict[str, np.ndarray]]) -> pa.Table:
         """Prediction step: return nearest-neighbour recommendations.
 
         Excludes history item ids from the returned results.
         """
         return self.recommend(
             row["history"]["item_id"].tolist(),
-            top_k=self.config.top_k,
-            exclude_item_ids=row["history"]["item_id"].tolist(),
+            limit=self.config.top_k,
+            exclude_ids=row["history"]["item_id"].tolist(),
         )
 
     def on_validation_start(self) -> None:
@@ -310,8 +311,8 @@ class RecommenderLightningModule(lp.LightningModule):
         Ensures both items and users Lance indexes are populated with the
         current embeddings before validation or prediction runs.
         """
-        self.items_index.index_data(self.trainer.datamodule.items_dataset)
-        self.users_index.index_data(self.trainer.datamodule.users_dataset)
+        self.items_index.index_data(self.trainer.datamodule.items_dataset.data.table)
+        self.users_index.index_data(self.trainer.datamodule.users_dataset.data.table)
 
     def configure_optimizers(self) -> torch.optim.Optimizer:
         return torch.optim.AdamW(
@@ -515,7 +516,7 @@ if __name__ == "__main__":
 
     # validate
     assert datamodule.items_dataset is not None
-    model.items_index.index_data(datamodule.items_dataset)
+    model.items_index.index_data(datamodule.items_dataset.data.table)
     rich.print(model.compute_metrics(next(iter(datamodule.val_dataloader())), "val"))
 
     with tempfile.TemporaryDirectory() as tmpdir:
