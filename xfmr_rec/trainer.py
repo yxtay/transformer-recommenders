@@ -103,17 +103,9 @@ class LightningConfig(LossConfig, ModelConfig):
     weight_decay: float = 0.01
 
     items_config: LanceIndexConfig = LanceIndexConfig(
-        table_name=ITEMS_TABLE_NAME,
-        id_col="item_id",
-        text_col="item_text",
-        embedding_col="embedding",
+        table_name=ITEMS_TABLE_NAME, embedding_col="embedding"
     )
-    users_config: LanceIndexConfig = LanceIndexConfig(
-        table_name=USERS_TABLE_NAME,
-        id_col="user_id",
-        text_col="user_text",
-        embedding_col=None,
-    )
+    users_config: LanceIndexConfig = LanceIndexConfig(table_name=USERS_TABLE_NAME)
     top_k: int = TOP_K
 
 
@@ -279,7 +271,7 @@ class RecommenderLightningModule(lp.LightningModule):
         """
         recs = self.predict_step(row)
         metrics = compute_retrieval_metrics(
-            rec_ids=recs["item_id"][:],
+            rec_ids=recs["id"][:],
             target_ids=row["target"]["item_id"][
                 row["target"]["label"].tolist()
             ].tolist(),

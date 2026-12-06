@@ -71,7 +71,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
 
         Args:
             config: Configuration controlling sequence length and lookahead.
-            items_dataset: Dataset of items providing ``item_id`` -> ``item_text`` mapping.
+            items_dataset: Dataset of items providing ``id`` -> ``text`` mapping.
             events_dataset: Per-user events dataset used to build history sequences.
         """
         self.config = config
@@ -80,10 +80,10 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         # idx 0 for padding
         self.id2idx = pd.Series(
             pd.RangeIndex(len(items_dataset)) + 1,
-            index=items_dataset.with_format("pandas")["item_id"].array,
+            index=items_dataset.with_format("pandas")["id"].array,
         )
         self.all_idx = set(self.id2idx)
-        self.item_texts: datasets.Column = items_dataset["item_text"]
+        self.item_texts: datasets.Column = items_dataset["text"]
 
         self.events_dataset = self.process_events(events_dataset)
 
@@ -365,7 +365,7 @@ class SeqDataModule(lp.LightningDataModule):
             self.items_dataset = datasets.Dataset.from_parquet(
                 self.config.items_parquet
             ).map(
-                lambda batch: {"embedding": model.encode(batch["item_text"])},
+                lambda batch: {"embedding": model.encode(batch["text"])},
                 batched=True,
             )
 

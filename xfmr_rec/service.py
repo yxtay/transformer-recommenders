@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import bentoml
 import numpy as np
@@ -25,6 +25,11 @@ NumpyArrayType = Annotated[
     np.ndarray[tuple[int], np.dtype[np.float32]], DType("float32")
 ]
 MODEL_NAME = "xfmr_rec"
+
+
+def prefix_row(row: dict[str, Any], prefix: str) -> dict[str, Any]:
+    """Rename index columns ``id`` and ``text`` to ``{prefix}_id`` and ``{prefix}_text``."""
+    return {f"{prefix}_{k}" if k in {"id", "text"} else k: v for k, v in row.items()}
 
 
 class Activity(pydantic.BaseModel):
@@ -158,7 +163,7 @@ class ItemIndex:
             top_k=query.top_k,
         )
         return pydantic.TypeAdapter(list[ItemCandidate]).validate_python(
-            results.to_list()
+            [prefix_row(row, "item") for row in results.to_list()]
         )
 
     @bentoml.api()
@@ -168,14 +173,14 @@ class ItemIndex:
         if len(result) == 0:
             msg = f"item not found: {item_id = }"
             raise NotFound(msg)
-        return ItemQuery.model_validate(result)
+        return ItemQuery.model_validate(prefix_row(result, "item"))
 
     @bentoml.api()
     @logger.catch(reraise=True)
     def get_ids(self, item_ids: list[str]) -> dict[str, ItemQuery]:
         results = self.index.get_ids(item_ids)
         results = pydantic.TypeAdapter(list[ItemQuery]).validate_python(
-            results.to_list()
+            [prefix_row(row, "item") for row in results.to_list()]
         )
         return {item.item_id: item for item in results}
 
@@ -200,7 +205,7 @@ class UserIndex:
         if len(result) == 0:
             msg = f"user not found: {user_id = }"
             raise NotFound(msg)
-        return UserQuery.model_validate(result)
+        return UserQuery.model_validate(prefix_row(result, "user"))
 
 
 @bentoml.service(image=IMAGE, envs=ENVS, workers="cpu_count")

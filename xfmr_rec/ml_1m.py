@@ -138,24 +138,23 @@ def load_items(src_dir: str = DATA_DIR) -> pl.LazyFrame:
 
     Read the ``movies.dat`` file from ``src_dir`` and return a
     :class:`polars.LazyFrame` where movie metadata is transformed into an
-    ``item_text`` JSON string containing the title and genres.
+    ``text`` JSON string containing the title and genres.
 
     Args:
         src_dir: Root directory containing the unzipped MovieLens data
             (expects a ``ml-1m`` subdirectory).
 
     Returns:
-        pl.LazyFrame: LazyFrame of items with columns ``item_id`` and
-        ``item_text``.
+        pl.LazyFrame: LazyFrame of items with columns ``id``, ``title``,
+        ``genres`` and ``text``.
     """
     items_dat = pathlib.Path(src_dir, "ml-1m", "movies.dat")
     dtype = {"movie_id": "str", "title": "str", "genres": "str"}
     items = (
         read_dat(items_dat, dtype, encoding="iso-8859-1")
-        .rename({"movie_id": "item_id"})
+        .rename({"movie_id": "id"})
         .with_columns(genres=pl.col("genres").str.split("|"))
-        .with_columns(item_text=pl.struct("title", "genres").struct.json_encode())
-        .drop("title", "genres")
+        .with_columns(text=pl.struct("title", "genres").struct.json_encode())
     )
     logger.info("items loaded: {}, shape: {}", items_dat, items.shape)
     return items.lazy()
@@ -164,7 +163,7 @@ def load_items(src_dir: str = DATA_DIR) -> pl.LazyFrame:
 def load_users(src_dir: str = DATA_DIR) -> pl.LazyFrame:
     """Read raw MovieLens user records and return a Polars LazyFrame.
 
-    Read ``users.dat`` and construct a JSON ``user_text`` field containing
+    Read ``users.dat`` and construct a JSON ``text`` field containing
     demographic information suitable for text-based models.
 
     Args:
@@ -172,8 +171,8 @@ def load_users(src_dir: str = DATA_DIR) -> pl.LazyFrame:
             (expects a ``ml-1m`` subdirectory).
 
     Returns:
-        pl.LazyFrame: LazyFrame of users containing ``user_id`` and
-        ``user_text`` columns.
+        pl.LazyFrame: LazyFrame of users containing ``id``, ``gender``,
+        ``age``, ``occupation``, ``zipcode`` and ``text`` columns.
     """
     users_dat = pathlib.Path(src_dir, "ml-1m", "users.dat")
     dtype = {
@@ -183,15 +182,14 @@ def load_users(src_dir: str = DATA_DIR) -> pl.LazyFrame:
         "occupation": "int32",
         "zipcode": "str",
     }
-
     users = (
         read_dat(users_dat, dtype)
+        .rename({"user_id": "id"})
         .with_columns(
-            user_text=pl.struct(
+            text=pl.struct(
                 "gender", "age", "occupation", "zipcode"
             ).struct.json_encode()
         )
-        .drop("gender", "age", "occupation", "zipcode")
     )
     logger.info("users loaded: {}, shape: {}", users_dat, users.shape)
     return users.lazy()
@@ -335,8 +333,20 @@ def process_events(
 
     events_processed = (
         events.lazy()
-        .join(items.lazy(), on="item_id", validate="m:1")
-        .join(users.lazy(), on="user_id", validate="m:1")
+        .join(
+            items.lazy().rename(
+                lambda col: "item_" + col if not col.startswith("item_") else col
+            ),
+            on="item_id",
+            validate="m:1",
+        )
+        .join(
+            users.lazy().rename(
+                lambda col: "user_" + col if not col.startswith("user_") else col
+            ),
+            on="user_id",
+            validate="m:1",
+        )
         .collect()
     )
 
@@ -375,10 +385,12 @@ def process_items(
         logger.info("items loaded: {}", items_parquet)
         return items_processed
 
-    items_train = events.lazy().group_by("item_id").agg(pl.any("is_train"))
+    items_train = (
+        events.lazy().rename({"item_id": "id"}).group_by("id").agg(pl.any("is_train"))
+    )
     items_processed = (
         items.lazy()
-        .join(items_train, on="item_id", how="left", validate="1:1")
+        .join(items_train, on="id", how="left", validate="1:1")
         .with_columns(is_val=True, is_test=True, is_predict=True)
         .collect()
     )
@@ -429,7 +441,8 @@ def process_users(
     ]
     users_interactions = (
         events.lazy()
-        .group_by("user_id")
+        .rename({"user_id": "id"})
+        .group_by("id")
         .agg(
             history=pl.struct(*activity_cols).filter("is_train"),
             target=pl.struct(*activity_cols).filter(~pl.col("is_train")),
@@ -455,7 +468,7 @@ def process_users(
     )
     users_processed = (
         users.lazy()
-        .join(users_interactions, on="user_id", how="left", validate="1:1")
+        .join(users_interactions, on="id", how="left", validate="1:1")
         .collect()
     )
 

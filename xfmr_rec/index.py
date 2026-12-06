@@ -28,7 +28,7 @@ class IndexConfig(pydantic.BaseModel):
         embedding_col (str | None): Name of the embedding column.
     """
 
-    id_col: str = "item_id"
+    id_col: str = "id"
     embedding_col: str | None = None
 
 
@@ -43,7 +43,7 @@ class LanceIndexConfig(IndexConfig):
 
     lancedb_path: str = LANCE_DB_PATH
     table_name: str = ITEMS_TABLE_NAME
-    text_col: str = "item_text"
+    text_col: str = "text"
     index_metric: Literal["l2", "dot", "cosine"] = "cosine"
 
 
