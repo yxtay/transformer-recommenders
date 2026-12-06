@@ -31,7 +31,6 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     env:
-      PROJECT_NAME: xfmr_rec
       UV_LOCKED: "1"
       UV_NO_SYNC: "1"
     steps:
@@ -63,7 +62,7 @@ jobs:
         run: uv run deploy
 
       - if: ${{ failure() }}
-        run: uv run python -c "import ${PROJECT_NAME}.trainer"
+        run: uv run train --help
 
       - if: ${{ failure() }}
         run: uv run ml_1m
@@ -76,7 +75,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GHCR_IMAGE_NAME: ghcr.io/${{ github.repository }}
-      PROJECT_NAME: xfmr_rec
       DOCKER_RUN_CMD: >-
         docker run
           --env "HF_HOME=/tmp/huggingface"
@@ -124,14 +122,14 @@ jobs:
       - if: ${{ failure() }}
         run: |
           ${DOCKER_RUN_CMD} "${IMAGE_ID}" \
-            python -c "import ${PROJECT_NAME}.trainer"
+            uv run train --help
         env:
           IMAGE_ID: ${{ steps.build.outputs.imageid }}
 
       - if: ${{ failure() }}
         run: |
           ${DOCKER_RUN_CMD} "${IMAGE_ID}" \
-            python -c "import ${PROJECT_NAME}.datamodule"
+            uv run ml_1m
         env:
           IMAGE_ID: ${{ steps.build.outputs.imageid }}
 
