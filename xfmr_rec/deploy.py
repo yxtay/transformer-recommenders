@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 import pydantic
 from jsonargparse import auto_cli
 
-from xfmr_rec.data import SeqDataModule
+from xfmr_rec.datamodule import SeqDataModule
 from xfmr_rec.service import (
     EXAMPLE_ITEM,
     EXAMPLE_USER,

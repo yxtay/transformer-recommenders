@@ -14,7 +14,7 @@ import torch
 from loguru import logger
 
 from xfmr_rec import losses as loss_classes
-from xfmr_rec.data import SeqBatch, SeqDataModule
+from xfmr_rec.datamodule import SeqDataModule
 from xfmr_rec.index import LanceIndex, LanceIndexConfig
 from xfmr_rec.losses import LOSS_CLASSES, LossConfig, LossType
 from xfmr_rec.metrics import compute_retrieval_metrics
@@ -32,6 +32,8 @@ if TYPE_CHECKING:
     import datasets
     import numpy as np
     from mlflow.tracking import MlflowClient
+
+    from xfmr_rec.data import SeqBatch
 
 
 class LoggerSaveConfigCallback(lp_cli.SaveConfigCallback):
@@ -511,7 +513,7 @@ def main() -> None:
 if __name__ == "__main__":
     import rich
 
-    from xfmr_rec.data import SeqDataModuleConfig
+    from xfmr_rec.datamodule import SeqDataModuleConfig
 
     datamodule = SeqDataModule(SeqDataModuleConfig())
     datamodule.prepare_data()

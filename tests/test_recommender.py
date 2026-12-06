@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from xfmr_rec.data import SeqDataModule, SeqDataModuleConfig
+from xfmr_rec.datamodule import SeqDataModule, SeqDataModuleConfig
 from xfmr_rec.trainer import LightningConfig, RecommenderLightningModule
 
 
