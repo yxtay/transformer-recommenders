@@ -13,13 +13,7 @@ from sentence_transformers import SentenceTransformer
 from torch.nn.utils.rnn import pad_sequence
 
 from xfmr_rec.index import LanceIndex, LanceIndexConfig
-from xfmr_rec.params import (
-    ITEMS_TABLE_NAME,
-    LANCE_DB_PATH,
-    TOP_K,
-    TRANSFORMER_PATH,
-    USERS_TABLE_NAME,
-)
+from xfmr_rec.settings import settings
 
 NumpyArrayType = Annotated[
     np.ndarray[tuple[int], np.dtype[np.float32]], DType("float32")
@@ -54,7 +48,7 @@ class Query(bentoml.IODescriptor):
     item_texts: list[str] | None = None
     input_embeds: NumpyArrayType | None = None
     exclude_item_ids: list[str] | None = None
-    top_k: int = TOP_K
+    top_k: int = settings.top_k
 
 
 class UserQuery(pydantic.BaseModel):
@@ -105,7 +99,7 @@ class Model:
     @logger.catch(reraise=True)
     def __init__(self) -> None:
         """Load the SentenceTransformer used for sequence-embedded queries."""
-        model_path = self.model_ref.path_of(TRANSFORMER_PATH)
+        model_path = self.model_ref.path_of(settings.transformer_path)
         self.model = SentenceTransformer(model_path).eval()
         self.embed_dim: int = self.model.get_sentence_embedding_dimension()
         logger.info("model loaded: {}", model_path)
@@ -146,9 +140,9 @@ class ItemIndex:
     @logger.catch(reraise=True)
     def __init__(self) -> None:
         """Initialize the item index dependency."""
-        lance_db_path = self.model_ref.path_of(LANCE_DB_PATH)
+        lance_db_path = self.model_ref.path_of(settings.lance_db_path)
         config = LanceIndexConfig(
-            lancedb_path=lance_db_path, table_name=ITEMS_TABLE_NAME
+            lancedb_path=lance_db_path, table_name=settings.items_table_name
         )
         self.index = LanceIndex.load(config)
 
@@ -192,9 +186,9 @@ class UserIndex:
     @logger.catch(reraise=True)
     def __init__(self) -> None:
         """Initialize the user index dependency."""
-        lance_db_path = self.model_ref.path_of(LANCE_DB_PATH)
+        lance_db_path = self.model_ref.path_of(settings.lance_db_path)
         config = LanceIndexConfig(
-            lancedb_path=lance_db_path, table_name=USERS_TABLE_NAME
+            lancedb_path=lance_db_path, table_name=settings.users_table_name
         )
         self.index = LanceIndex.load(config)
 
@@ -259,7 +253,7 @@ class Service:
         self,
         item_id: str,
         exclude_item_ids: list[str] | None = None,
-        top_k: int = TOP_K,
+        top_k: int = settings.top_k,
     ) -> list[ItemCandidate]:
         item = await self.item_id(item_id)
         query = Query(
@@ -279,7 +273,7 @@ class Service:
         self,
         user_id: str,
         exclude_item_ids: list[str] | None = None,
-        top_k: int = TOP_K,
+        top_k: int = settings.top_k,
     ) -> list[ItemCandidate]:
         user = await self.user_id(user_id)
         item_ids: list[str] = []

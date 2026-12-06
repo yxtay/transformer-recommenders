@@ -15,13 +15,7 @@ from sentence_transformers import SentenceTransformer
 from torch.nn.utils.rnn import pad_sequence
 
 from xfmr_rec.ml_1m import download_unpack_data, prepare_movielens
-from xfmr_rec.params import (
-    DATA_DIR,
-    ITEMS_PARQUET,
-    MOVIELENS_1M_URL,
-    PRETRAINED_MODEL_NAME,
-    USERS_PARQUET,
-)
+from xfmr_rec.settings import settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -310,11 +304,11 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
 
 
 class SeqDataModuleConfig(SeqDataConfig):
-    data_dir: str = DATA_DIR
-    items_parquet: str = ITEMS_PARQUET
-    users_parquet: str = USERS_PARQUET
+    data_dir: str = settings.data_dir
+    items_parquet: str = settings.items_parquet
+    users_parquet: str = settings.users_parquet
 
-    pretrained_model_name: str = PRETRAINED_MODEL_NAME
+    pretrained_model_name: str = settings.pretrained_model_name
     batch_size: int = 32
     num_workers: int = 1
 
@@ -346,7 +340,9 @@ class SeqDataModule(lp.LightningDataModule):
 
         data_dir = self.config.data_dir
         with FileLock(f"{data_dir}.lock"):
-            download_unpack_data(MOVIELENS_1M_URL, data_dir, overwrite=overwrite)
+            download_unpack_data(
+                settings.movielens_1m_url, data_dir, overwrite=overwrite
+            )
             prepare_movielens(data_dir, overwrite=overwrite)
 
     def setup(self, stage: str | None = None) -> None:

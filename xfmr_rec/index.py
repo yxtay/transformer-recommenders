@@ -13,7 +13,7 @@ import pyarrow.compute as pc
 import pydantic
 from loguru import logger
 
-from xfmr_rec.params import ITEMS_TABLE_NAME, LANCE_DB_PATH
+from xfmr_rec.settings import settings
 
 if TYPE_CHECKING:
     import lancedb
@@ -41,8 +41,8 @@ class LanceIndexConfig(IndexConfig):
         text_col (str): Name of the column containing text for full-text search.
     """
 
-    lancedb_path: str = LANCE_DB_PATH
-    table_name: str = ITEMS_TABLE_NAME
+    lancedb_path: str = settings.lance_db_path
+    table_name: str = settings.items_table_name
     text_col: str = "text"
     index_metric: Literal["l2", "dot", "cosine"] = "cosine"
 

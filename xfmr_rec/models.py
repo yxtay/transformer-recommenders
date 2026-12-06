@@ -12,7 +12,7 @@ from sentence_transformers import SentenceTransformer, models
 from transformers import AutoModel, AutoTokenizer
 from transformers.models.bert import BertConfig, BertModel
 
-from xfmr_rec.params import PRETRAINED_MODEL_NAME
+from xfmr_rec.settings import settings
 
 if TYPE_CHECKING:
     import datasets
@@ -43,7 +43,7 @@ class ModelConfig(pydantic.BaseModel):
     max_seq_length: int | None = 32
     is_decoder: bool = True
 
-    pretrained_model_name: str = PRETRAINED_MODEL_NAME
+    pretrained_model_name: str = settings.pretrained_model_name
     pooling_mode: Literal["mean", "max", "cls", "lasttoken"] = "mean"
     is_normalized: bool = False
 

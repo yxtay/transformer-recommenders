@@ -19,14 +19,7 @@ from xfmr_rec.index import LanceIndex, LanceIndexConfig
 from xfmr_rec.losses import LOSS_CLASSES, LossConfig, LossType
 from xfmr_rec.metrics import compute_retrieval_metrics
 from xfmr_rec.models import ModelConfig, RecommenderModel
-from xfmr_rec.params import (
-    ITEMS_TABLE_NAME,
-    LANCE_DB_PATH,
-    METRIC,
-    TOP_K,
-    TRANSFORMER_PATH,
-    USERS_TABLE_NAME,
-)
+from xfmr_rec.settings import settings
 
 if TYPE_CHECKING:
     import datasets
@@ -103,10 +96,12 @@ class LightningConfig(LossConfig, ModelConfig):
     weight_decay: float = 0.01
 
     items_config: LanceIndexConfig = LanceIndexConfig(
-        table_name=ITEMS_TABLE_NAME, embedding_col="embedding"
+        table_name=settings.items_table_name, embedding_col="embedding"
     )
-    users_config: LanceIndexConfig = LanceIndexConfig(table_name=USERS_TABLE_NAME)
-    top_k: int = TOP_K
+    users_config: LanceIndexConfig = LanceIndexConfig(
+        table_name=settings.users_table_name
+    )
+    top_k: int = settings.top_k
 
 
 class RecommenderLightningModule(lp.LightningModule):
@@ -327,10 +322,10 @@ class RecommenderLightningModule(lp.LightningModule):
 
     def configure_callbacks(self) -> list[lp.Callback]:
         checkpoint = lp_callbacks.ModelCheckpoint(
-            monitor=METRIC["name"], mode=METRIC["mode"]
+            monitor=settings.metric_name, mode=settings.metric_mode
         )
         early_stop = lp_callbacks.EarlyStopping(
-            monitor=METRIC["name"], mode=METRIC["mode"]
+            monitor=settings.metric_name, mode=settings.metric_mode
         )
         return [checkpoint, early_stop]
 
@@ -363,8 +358,8 @@ class RecommenderLightningModule(lp.LightningModule):
         """
         assert self.model is not None
         path = pathlib.Path(path)
-        self.model.save(path / TRANSFORMER_PATH)
-        self.items_index.save(path / LANCE_DB_PATH)
+        self.model.save(path / settings.transformer_path)
+        self.items_index.save(path / settings.lance_db_path)
 
 
 class LightningCLI:

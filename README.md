@@ -11,6 +11,7 @@ on MovieLens data, with scalable data access and experiment tracking.
 ## Architecture & Components
 
 - **Core package:** `xfmr_rec/`
+  - `settings.py`: Env-overridable defaults (`XFMR_REC_*` env vars or `.env`).
   - `ml_1m.py`: MovieLens download, preprocessing and Parquet conversion.
   - `datamodule.py`: Sequential dataset and PyTorch Lightning DataModule.
   - `models.py`: Sequential transformer architecture.
