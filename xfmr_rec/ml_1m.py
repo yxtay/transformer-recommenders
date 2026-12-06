@@ -145,8 +145,8 @@ def load_items(src_dir: str = DATA_DIR) -> pl.LazyFrame:
             (expects a ``ml-1m`` subdirectory).
 
     Returns:
-        pl.LazyFrame: LazyFrame of items with columns ``id`` and
-        ``text``.
+        pl.LazyFrame: LazyFrame of items with columns ``id``, ``title``,
+        ``genres`` and ``text``.
     """
     items_dat = pathlib.Path(src_dir, "ml-1m", "movies.dat")
     dtype = {"movie_id": "str", "title": "str", "genres": "str"}
@@ -155,7 +155,6 @@ def load_items(src_dir: str = DATA_DIR) -> pl.LazyFrame:
         .rename({"movie_id": "id"})
         .with_columns(genres=pl.col("genres").str.split("|"))
         .with_columns(text=pl.struct("title", "genres").struct.json_encode())
-        .drop("title", "genres")
     )
     logger.info("items loaded: {}, shape: {}", items_dat, items.shape)
     return items.lazy()
@@ -172,8 +171,8 @@ def load_users(src_dir: str = DATA_DIR) -> pl.LazyFrame:
             (expects a ``ml-1m`` subdirectory).
 
     Returns:
-        pl.LazyFrame: LazyFrame of users containing ``id`` and
-        ``text`` columns.
+        pl.LazyFrame: LazyFrame of users containing ``id``, ``gender``,
+        ``age``, ``occupation``, ``zipcode`` and ``text`` columns.
     """
     users_dat = pathlib.Path(src_dir, "ml-1m", "users.dat")
     dtype = {
@@ -183,7 +182,6 @@ def load_users(src_dir: str = DATA_DIR) -> pl.LazyFrame:
         "occupation": "int32",
         "zipcode": "str",
     }
-
     users = (
         read_dat(users_dat, dtype)
         .rename({"user_id": "id"})
@@ -192,7 +190,6 @@ def load_users(src_dir: str = DATA_DIR) -> pl.LazyFrame:
                 "gender", "age", "occupation", "zipcode"
             ).struct.json_encode()
         )
-        .drop("gender", "age", "occupation", "zipcode")
     )
     logger.info("users loaded: {}, shape: {}", users_dat, users.shape)
     return users.lazy()
