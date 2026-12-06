@@ -242,7 +242,7 @@ class RecommenderModel(torch.nn.Module):
         Args:
             items_dataset (datasets.Dataset): Dataset containing at least
                 the columns ``"embedding"`` (tensor/array) and
-                ``"item_id"``.
+                ``"id"``.
         """
         if self.embeddings is None:
             weights = items_dataset.with_format("torch")["embedding"][:]
@@ -255,7 +255,7 @@ class RecommenderModel(torch.nn.Module):
         if self.id2idx is None:
             self.id2idx = pd.Series(
                 pd.RangeIndex(len(items_dataset)) + 1,
-                index=items_dataset.with_format("pandas")["item_id"].array,
+                index=items_dataset.with_format("pandas")["id"].array,
             )
 
     def save(self, path: str) -> None:
