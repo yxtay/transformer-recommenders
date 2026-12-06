@@ -166,4 +166,5 @@ lance_db
 lightning_logs
 megalinter-reports
 mlflow.db
+mlruns
 ray_results
