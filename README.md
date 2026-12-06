@@ -11,7 +11,8 @@ on MovieLens data, with scalable data access and experiment tracking.
 ## Architecture & Components
 
 - **Core package:** `xfmr_rec/`
-  - `data.py`: Data loading, preprocessing (MovieLens, LanceDB), and PyTorch Lightning DataModule.
+  - `data.py`: Data loading, preprocessing (MovieLens, LanceDB), and sequential dataset.
+  - `datamodule.py`: PyTorch Lightning DataModule.
   - `models.py`: Sequential transformer architecture.
   - `losses.py`: Custom loss functions (BPR, CCL, SSM, etc.)
   - `metrics.py`: Evaluation metrics

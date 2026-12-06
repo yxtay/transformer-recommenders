@@ -32,7 +32,8 @@ with pre-trained sentence-transformer item embeddings.
 
 **Core components in `xfmr_rec/`:**
 
-- `data.py` — MovieLens download, Parquet conversion, LanceDB ingestion, and `SeqDataModule`
+- `data.py` — MovieLens download, Parquet conversion, LanceDB ingestion, and `SeqDataset`
+- `datamodule.py` — `SeqDataModuleConfig` and `SeqDataModule` (Lightning DataModule)
 - `models.py` — `ModelConfig` (pydantic), and `RecommenderModel` (sequential transformer)
 - `losses.py` — pluggable contrastive/ranking losses (BPR, CCL, SSM, DirectAU, InfoNCE+, etc.)
   controlled by `LossConfig`
