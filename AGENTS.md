@@ -22,7 +22,7 @@ uv run train fit --trainer.limit_train_batches 1 --trainer.limit_val_batches 1 -
 uv run deploy
 
 # Prepare data
-uv run data
+uv run ml_1m
 ```
 
 ## Architecture
@@ -32,8 +32,8 @@ with pre-trained sentence-transformer item embeddings.
 
 **Core components in `xfmr_rec/`:**
 
-- `data.py` — MovieLens download, Parquet conversion, LanceDB ingestion, and `SeqDataset`
-- `datamodule.py` — `SeqDataModuleConfig` and `SeqDataModule` (Lightning DataModule)
+- `ml_1m.py` — MovieLens download and Parquet conversion
+- `datamodule.py` — `SeqDataset`, `SeqDataModuleConfig` and `SeqDataModule` (Lightning DataModule)
 - `models.py` — `ModelConfig` (pydantic), and `RecommenderModel` (sequential transformer)
 - `losses.py` — pluggable contrastive/ranking losses (BPR, CCL, SSM, DirectAU, InfoNCE+, etc.)
   controlled by `LossConfig`

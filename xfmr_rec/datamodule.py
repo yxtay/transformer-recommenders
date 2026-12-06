@@ -1,22 +1,20 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 import datasets
 import lightning as lp
+import numpy as np
+import pandas as pd
 import pyarrow.compute as pc
+import pydantic
 import torch
 import torch.utils.data as torch_data
+from loguru import logger
 from sentence_transformers import SentenceTransformer
+from torch.nn.utils.rnn import pad_sequence
 
-from xfmr_rec.data import (
-    SeqBatch,
-    SeqDataConfig,
-    SeqDataset,
-    SeqExample,
-    download_unpack_data,
-    prepare_movielens,
-)
+from xfmr_rec.ml_1m import download_unpack_data, prepare_movielens
 from xfmr_rec.params import (
     DATA_DIR,
     ITEMS_PARQUET,
@@ -27,6 +25,288 @@ from xfmr_rec.params import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+
+###
+# Sequential Dataset and DataModule
+###
+
+NumpyBoolArray = np.typing.NDArray[np.bool_]
+NumpyIntArray = np.typing.NDArray[np.int_]
+NumpyStrArray = np.typing.NDArray[np.str_]
+
+
+class SeqExample(TypedDict):
+    history_item_idx: torch.Tensor
+    pos_item_idx: torch.Tensor
+    neg_item_idx: torch.Tensor
+    history_item_text: list[str]
+    pos_item_text: list[str]
+    neg_item_text: list[str]
+
+
+class SeqBatch(TypedDict):
+    history_item_idx: torch.Tensor
+    pos_item_idx: torch.Tensor
+    neg_item_idx: torch.Tensor
+    history_item_text: list[list[str]]
+    pos_item_text: list[list[str]]
+    neg_item_text: list[list[str]]
+
+
+class SeqDataConfig(pydantic.BaseModel):
+    max_seq_length: int = 32
+    pos_lookahead: int = 0
+
+
+class SeqDataset(torch_data.Dataset[SeqExample]):
+    def __init__(
+        self,
+        config: SeqDataConfig,
+        *,
+        items_dataset: datasets.Dataset,
+        events_dataset: datasets.Dataset,
+    ) -> None:
+        """Initialize the sequential dataset.
+
+        Args:
+            config: Configuration controlling sequence length and lookahead.
+            items_dataset: Dataset of items providing ``item_id`` -> ``item_text`` mapping.
+            events_dataset: Per-user events dataset used to build history sequences.
+        """
+        self.config = config
+        self.rng = np.random.default_rng()
+
+        # idx 0 for padding
+        self.id2idx = pd.Series(
+            pd.RangeIndex(len(items_dataset)) + 1,
+            index=items_dataset.with_format("pandas")["item_id"].array,
+        )
+        self.all_idx = set(self.id2idx)
+        self.item_texts: datasets.Column = items_dataset["item_text"]
+
+        self.events_dataset = self.process_events(events_dataset)
+
+        logger.info(repr(self.config))
+        logger.info(f"num_rows: {len(self)}, num_items: {len(self.id2idx)}")
+
+    def map_id2idx(
+        self,
+        example: dict[str, np.ndarray],
+    ) -> dict[str, np.ndarray]:
+        """Map per-user history item ids to internal indices.
+
+        Designed to be used with :meth:`datasets.Dataset.map`; filters out any
+        item ids that are not present in the current item vocabulary and
+        returns numpy arrays for indices and labels.
+
+        Args:
+            example: A mapping containing ``history.item_id`` and ``history.label``.
+
+        Returns:
+            A dict with keys ``history_item_idx`` and ``history_label`` containing
+            numpy arrays.
+        """
+        item_ids = example["history.item_id"]
+        labels = example["history.label"]
+        mask = [item_id in self.id2idx.index for item_id in item_ids]
+        item_idx = self.id2idx[item_ids[mask]].to_numpy()
+        labels = labels[mask]
+        # trim away events after the last positive label
+        # for history with no positive, empty array is returned and filtered away later
+        max_idx = np.flatnonzero(labels).max(initial=-1) + 1
+        return {
+            "history_item_idx": item_idx[:max_idx],
+            "history_label": labels[:max_idx],
+        }
+
+    def duplicate_rows(self, batch: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        """Duplicate per-user rows so long histories can be chunked.
+
+        For users with histories longer than ``max_seq_length`` this function
+        creates multiple rows so each produced row can be sampled into a
+        fixed-size sequence during training.
+
+        Args:
+            batch: A batch mapping produced during dataset mapping.
+
+        Returns:
+            The expanded batch with duplicated rows.
+        """
+        history_item_idx = batch["history_item_idx"]
+        num_copies = [
+            ((len(history) - 1) // self.config.max_seq_length + 1)
+            for history in history_item_idx
+        ]
+        return {key: batch[key].repeat(num_copies) for key in batch}
+
+    def process_events(self, events_dataset: datasets.Dataset) -> datasets.Dataset:
+        """Preprocess and expand per-user event records for sequential sampling.
+
+        Flattens each user's history, maps item ids to indices and duplicates
+        rows for long histories so downstream sampling can produce fixed-size
+        sequences.
+
+        Args:
+            events_dataset: Dataset containing per-user interactions.
+
+        Returns:
+            Dataset expanded for sequential sampling.
+        """
+        return (
+            events_dataset.flatten()
+            .select_columns(["history.item_id", "history.label"])
+            .with_format("numpy")
+            .map(self.map_id2idx)
+            .filter(lambda row: len(row["history_item_idx"]) > 0)
+            .map(self.duplicate_rows, batched=True)
+        )
+
+    def __len__(self) -> int:
+        """Number of examples (rows) in the processed events dataset.
+
+        Returns:
+            The number of rows in the processed events dataset.
+        """
+        return len(self.events_dataset)
+
+    def sample_sequence(self, history_item_idx: NumpyIntArray) -> NumpyIntArray:
+        """Sample a set of positions from a user's history for training.
+
+        Returns a sorted array of indices (positions) selected from the
+        history excluding the final item which serves as a candidate positive.
+        If the history is shorter than ``max_seq_length`` all available
+        positions are returned.
+
+        Args:
+            history_item_idx: Array of item indices in the user's history.
+
+        Returns:
+            Sorted array of sampled history positions.
+        """
+        indices = np.arange(len(history_item_idx) - 1)
+        max_seq_length = self.config.max_seq_length
+        if len(indices) <= max_seq_length:
+            return indices
+
+        return np.sort(self.rng.choice(indices, size=max_seq_length, replace=False))
+
+    def sample_positives(
+        self,
+        history_item_idx: NumpyIntArray,
+        history_label: NumpyBoolArray,
+        sampled_indices: NumpyIntArray,
+    ) -> NumpyIntArray:
+        """For each sampled position pick a positive item from future interactions.
+
+        If ``pos_lookahead`` is zero the positive is sampled from any later
+        interaction; otherwise the choice is restricted to the next
+        ``pos_lookahead`` positions.
+
+        Args:
+            history_item_idx: Array of item indices in the user's history.
+            history_label: Boolean array indicating positive interactions.
+            sampled_indices: Indices sampled from the history to produce positives for.
+
+        Returns:
+            Array of positive item indices aligned with ``sampled_indices``.
+        """
+        positives = np.zeros_like(sampled_indices)
+        pos_lookahead = self.config.pos_lookahead
+
+        for i, idx in enumerate(sampled_indices):
+            start_idx = idx + 1
+            end_idx = start_idx + pos_lookahead if pos_lookahead > 0 else None
+            pos_candidates = history_item_idx[start_idx:end_idx]
+            pos_candidates = pos_candidates[history_label[start_idx:end_idx]]
+
+            if len(pos_candidates) > 0:
+                positives[i] = self.rng.choice(pos_candidates)
+        return positives
+
+    def sample_negatives(
+        self,
+        history_item_idx: NumpyIntArray,
+        sampled_indices: NumpyIntArray,
+    ) -> NumpyIntArray:
+        """Sample negative item indices not present in the user's history.
+
+        Returns ``seq_len`` negative indices sampled uniformly without
+        replacement where possible.
+
+        Args:
+            history_item_idx: Array of item indices in the user's history.
+            sampled_indices: Sampled positions used to determine sequence length.
+
+        Returns:
+            Array of negative item indices.
+        """
+        seq_len = len(sampled_indices)
+        neg_candidates = list(self.all_idx - set(history_item_idx.tolist()))
+        if len(neg_candidates) == 0:
+            neg_candidates = list(self.all_idx)
+
+        return self.rng.choice(
+            neg_candidates, seq_len, replace=len(neg_candidates) < seq_len
+        )
+
+    def __getitem__(self, idx: int) -> SeqExample:
+        """Return a training example containing history, positives and negatives.
+
+        The returned :class:`SeqExample` contains tensors for indices and
+        lists of item texts for history/positive/negative items aligned by
+        position.
+
+        Args:
+            idx: Index of the example to retrieve.
+
+        Returns:
+            A :class:`SeqExample` mapping field names to tensors and lists.
+        """
+        row: dict[str, np.ndarray] = self.events_dataset[idx]
+        history_item_idx = row["history_item_idx"]
+        history_label = row["history_label"]
+
+        sampled_indices = self.sample_sequence(history_item_idx)
+        pos_item_idx = self.sample_positives(
+            history_item_idx=history_item_idx,
+            history_label=history_label,
+            sampled_indices=sampled_indices,
+        )
+        neg_item_idx = self.sample_negatives(
+            history_item_idx=history_item_idx,
+            sampled_indices=sampled_indices,
+        )
+        return {
+            "history_item_idx": torch.as_tensor(history_item_idx[sampled_indices]),
+            "pos_item_idx": torch.as_tensor(pos_item_idx),
+            "neg_item_idx": torch.as_tensor(neg_item_idx),
+            "history_item_text": self.item_texts[
+                (history_item_idx[sampled_indices] - 1).tolist()
+            ],
+            "pos_item_text": self.item_texts[(pos_item_idx - 1).tolist()],
+            "neg_item_text": self.item_texts[(neg_item_idx - 1).tolist()],
+        }
+
+    def collate(self, batch: list[SeqExample]) -> SeqBatch:
+        """Collate a list of examples into a batched SeqBatch.
+
+        Pads tensor sequences and leaves lists of texts as-is so they can be
+        encoded downstream.
+
+        Args:
+            batch: List of ``SeqExample`` items to collate.
+
+        Returns:
+            A ``SeqBatch`` with padded tensors and lists of texts.
+        """
+        collated = {key: [example[key] for example in batch] for key in batch[0]}
+        return {
+            key: pad_sequence(value, batch_first=True)
+            if isinstance(value[0], torch.Tensor)
+            else value
+            for key, value in collated.items()
+        }
 
 
 class SeqDataModuleConfig(SeqDataConfig):
@@ -56,7 +336,7 @@ class SeqDataModule(lp.LightningDataModule):
         """Download and prepare MovieLens artifacts for the sequence data module.
 
         This method acquires a file lock to avoid concurrent downloads and
-        calls :func:`xfmr_rec.data.prepare_movielens` to create the processed
+        calls :func:`xfmr_rec.ml_1m.prepare_movielens` to create the processed
         parquet artifacts.
 
         Args:

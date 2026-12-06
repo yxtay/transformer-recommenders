@@ -11,8 +11,8 @@ on MovieLens data, with scalable data access and experiment tracking.
 ## Architecture & Components
 
 - **Core package:** `xfmr_rec/`
-  - `data.py`: Data loading, preprocessing (MovieLens, LanceDB), and sequential dataset.
-  - `datamodule.py`: PyTorch Lightning DataModule.
+  - `ml_1m.py`: MovieLens download, preprocessing and Parquet conversion.
+  - `datamodule.py`: Sequential dataset and PyTorch Lightning DataModule.
   - `models.py`: Sequential transformer architecture.
   - `losses.py`: Custom loss functions (BPR, CCL, SSM, etc.)
   - `metrics.py`: Evaluation metrics
@@ -48,7 +48,7 @@ datasets into Parquet and LanceDB formats.
 
 ```bash
 # fetch, extract and convert to parquet
-uv run data
+uv run ml_1m
 ```
 
 ### Training
@@ -73,7 +73,7 @@ uv run deploy --ckpt_path <path/to/checkpoint.ckpt>
 
 Task entrypoints are defined in `pyproject.toml` and wired to `uv` tasks.
 
-- `data`: datasets download and conversion utilities
+- `ml_1m`: datasets download and conversion utilities
 - `train`: transformer training workflow
 - `deploy`: transformer deploy workflow
 
