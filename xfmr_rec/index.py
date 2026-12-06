@@ -12,6 +12,7 @@ import pyarrow.compute as pc
 import pydantic
 from lancedb.index import FTS, BTree, IvfRq
 from loguru import logger
+from sqlalchemy import column, literal
 
 from xfmr_rec.settings import settings
 
@@ -19,10 +20,11 @@ if TYPE_CHECKING:
     import numpy as np
 
 
-def _sql_in(ids: list[str], *, negate: bool = False) -> str:
+def _id_filter(ids: list[str], *, negate: bool = False) -> str:
     """Build a quoted SQL ``id [NOT] IN (...)`` filter."""
-    values = ", ".join(f"'{str(id_).replace("'", "''")}'" for id_ in ids)
-    return f"id {'NOT ' if negate else ''}IN ({values})"
+    values = [literal(id_) for id_ in ids]
+    expr = column("id").not_in(values) if negate else column("id").in_(values)
+    return str(expr.compile(compile_kwargs={"literal_binds": True}))
 
 
 class LanceIndexConfig(pydantic.BaseModel):
@@ -139,7 +141,7 @@ class LanceIndex:
 
         query = self.table.search(embedding).nprobes(8).refine_factor(4).limit(limit)
         if exclude_ids:
-            query = query.where(_sql_in(exclude_ids, negate=True), prefilter=True)
+            query = query.where(_id_filter(exclude_ids, negate=True), prefilter=True)
 
         result = query.to_arrow()
         return result.append_column("score", pc.subtract(1, result["_distance"]))
@@ -151,7 +153,7 @@ class LanceIndex:
         if not ids:
             return self.table.head(0)
 
-        return self.table.search().where(_sql_in(ids)).to_arrow()
+        return self.table.search().where(_id_filter(ids)).to_arrow()
 
     def _log_table(self) -> None:
         assert self.table is not None

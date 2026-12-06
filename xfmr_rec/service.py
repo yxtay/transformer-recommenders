@@ -87,6 +87,7 @@ packages = [
     "loguru",
     "pylance",
     "sentence-transformers[onnx]",
+    "sqlalchemy",
 ]
 IMAGE = bentoml.images.Image().python_packages(*packages)
 ENVS = [{"name": "UV_NO_CACHE", "value": "1"}]

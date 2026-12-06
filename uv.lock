@@ -4356,6 +4356,7 @@ dependencies = [
     { name = "polars", extra = ["pandas"] },
     { name = "pydantic-settings" },
     { name = "sentence-transformers", extra = ["train"] },
+    { name = "sqlalchemy" },
     { name = "tensorboard" },
     { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
@@ -4382,6 +4383,7 @@ requires-dist = [
     { name = "polars", extras = ["pandas"], specifier = "~=2.0" },
     { name = "pydantic-settings", specifier = "~=2.15" },
     { name = "sentence-transformers", extras = ["train"], specifier = "~=6.0" },
+    { name = "sqlalchemy", specifier = "~=2.0" },
     { name = "tensorboard", specifier = "~=2.18" },
     { name = "torch", specifier = "~=2.12", index = "https://download.pytorch.org/whl/cpu" },
 ]
