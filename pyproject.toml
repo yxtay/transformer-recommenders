@@ -37,7 +37,7 @@ dev = [
 ]
 
 [project.scripts]
-data = "xfmr_rec.data:main"
+ml_1m = "xfmr_rec.ml_1m:cli"
 deploy = "xfmr_rec.deploy:cli_main"
 train = "xfmr_rec.trainer:main"
 

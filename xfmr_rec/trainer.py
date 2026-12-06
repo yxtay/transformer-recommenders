@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     import numpy as np
     from mlflow.tracking import MlflowClient
 
-    from xfmr_rec.data import SeqBatch
+    from xfmr_rec.datamodule import SeqBatch
 
 
 class LoggerSaveConfigCallback(lp_cli.SaveConfigCallback):
