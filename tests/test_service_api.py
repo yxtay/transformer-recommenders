@@ -163,7 +163,7 @@ def model_stub(model_config: ModelConfig) -> types.SimpleNamespace:
     st = init_sent_transformer(model_config).eval()
     stub = types.SimpleNamespace(
         model=st,
-        embed_dim=st.get_sentence_embedding_dimension(),
+        embed_dim=st.get_embedding_dimension(),
         max_seq_length=lambda: st.max_seq_length,
     )
     return bind(Model, stub)

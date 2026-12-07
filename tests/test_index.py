@@ -67,8 +67,10 @@ def test_index_data_without_embedding(tmp_path: pathlib.Path) -> None:
 def test_index_data_overwrite(dataset: pa.Table, index: LanceIndex) -> None:
     table = index.table
     assert index.index_data(dataset) is table  # skipped
-    assert index.index_data(dataset.slice(0, 80), overwrite=True).count_rows() == 80
-    index.index_data(dataset, overwrite=True)  # restore for other tests
+    try:
+        assert index.index_data(dataset.slice(0, 80), overwrite=True).count_rows() == 80
+    finally:
+        index.index_data(dataset, overwrite=True)  # restore for other tests
 
 
 def test_search_returns_nearest_first(index: LanceIndex, dataset: pa.Table) -> None:

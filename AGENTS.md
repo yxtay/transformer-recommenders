@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Install dependencies
 uv sync
 
-# Run tests (index and ml_1m tests are offline; datamodule/trainer tests need data)
+# Run tests (fully offline: tiny synthetic data, fake sentence-transformer, local tokenizer)
 uv run pytest --cov  # coverage for xfmr_rec (report in terminal)
 
 # Lint and format (via pre-commit)

@@ -21,7 +21,7 @@ dependencies = [
   "mlflow~=3.1",
   "polars[pandas]~=2.0",
   "pydantic-settings~=2.15",
-  "sentence-transformers[train]~=6.0",
+  "sentence-transformers[train]~=6.3",
   "sqlalchemy~=2.0",
   "tensorboard~=2.18",
   "torch~=2.12",
@@ -66,6 +66,18 @@ torch = [{ index = "torch-cpu" }]
 name = "torch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[tool.pytest.ini_options]
+filterwarnings = [
+  # third-party deprecations we cannot fix here
+  "ignore:'_UnionGenericAlias' is deprecated:DeprecationWarning",
+  "ignore:GitWildMatchPattern:DeprecationWarning",
+  "ignore:The `__get_pydantic_core_schema__` method:Warning",
+  "ignore:.isinstance.treespec, LeafSpec.:Warning",
+  # unit tests call steps directly, without a Trainer, and use num_workers=0
+  "ignore:You are trying to `self.log:UserWarning",
+  "ignore:The '.*dataloader' does not have many workers:UserWarning",
+]
 
 [tool.coverage.run]
 source = ["xfmr_rec"]

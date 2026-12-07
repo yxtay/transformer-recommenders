@@ -141,7 +141,7 @@ class Model:
         """Load the SentenceTransformer used for sequence-embedded queries."""
         model_path = self.model_ref.path_of(settings.transformer_path)
         self.model = SentenceTransformer(model_path).eval()
-        self.embed_dim: int = self.model.get_sentence_embedding_dimension()
+        self.embed_dim: int = self.model.get_embedding_dimension()
         logger.info("model loaded: {}", model_path)
 
     @bentoml.api()

@@ -26,8 +26,9 @@ def compute_retrieval_metrics(
     corresponding functions in ``torchmetrics.functional.retrieval``.
 
     Key behaviour
-    - If either ``rec_ids`` or ``target_ids`` is empty, an empty dict
-        is returned because there is nothing meaningful to evaluate.
+    - If ``target_ids`` is empty, an empty dict is returned because there
+        is nothing meaningful to evaluate. An empty ``rec_ids`` is fully
+        padded and scores zero.
     - ``rec_ids`` shorter than ``top_k`` is padded with empty strings, so
         metrics are always evaluated at a fixed cutoff of ``top_k`` (e.g.
         3 hits in 3 recs with ``top_k=5`` gives precision 0.6, not 1.0).
