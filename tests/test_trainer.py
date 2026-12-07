@@ -1,10 +1,11 @@
 import torch
 
+from xfmr_rec.models import ModelConfig
 from xfmr_rec.trainer import LightningConfig, RecommenderLightningModule
 
 
-def test_model_forward(datamodule) -> None:
-    config = LightningConfig()
+def test_model_forward(datamodule, model_config: ModelConfig) -> None:
+    config = LightningConfig(**model_config.model_dump())
     module = RecommenderLightningModule(config)
     module.items_dataset = datamodule.items_dataset
     module.configure_model()
@@ -15,8 +16,8 @@ def test_model_forward(datamodule) -> None:
     assert "token_embeddings" in output
 
 
-def test_training_step(datamodule) -> None:
-    config = LightningConfig()
+def test_training_step(datamodule, model_config: ModelConfig) -> None:
+    config = LightningConfig(**model_config.model_dump())
     module = RecommenderLightningModule(config)
     module.items_dataset = datamodule.items_dataset
     module.configure_model()
@@ -27,8 +28,8 @@ def test_training_step(datamodule) -> None:
     assert loss.item() >= 0
 
 
-def test_validation_step(datamodule) -> None:
-    config = LightningConfig()
+def test_validation_step(datamodule, model_config: ModelConfig) -> None:
+    config = LightningConfig(**model_config.model_dump())
     module = RecommenderLightningModule(config)
     module.items_dataset = datamodule.items_dataset
     module.configure_model()
