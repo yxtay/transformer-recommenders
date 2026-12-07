@@ -51,6 +51,7 @@ def test_init_bert(model_config: ModelConfig) -> None:
     assert bert.config.num_hidden_layers == 1
     assert bert.config.max_position_embeddings == model_config.max_seq_length
     assert bert.config.is_decoder
+    assert bert.pooler is None
 
 
 @pytest.mark.parametrize("is_normalized", [False, True])
@@ -188,3 +189,12 @@ def test_save_load_roundtrip(model: RecommenderModel, tmp_path: pathlib.Path) ->
             {"inputs_embeds": item_embeds, "attention_mask": torch.ones(1, 3).long()}
         )["sentence_embedding"]
     torch.testing.assert_close(actual, expected)
+
+
+def test_pooler_is_never_built(model: RecommenderModel, tmp_path: pathlib.Path) -> None:
+    assert model.model[0].auto_model.pooler is None
+    assert not any("pooler" in key for key in model.state_dict())
+
+    model.save(str(tmp_path))
+    loaded = RecommenderModel.load(str(tmp_path))
+    assert loaded.model[0].auto_model.pooler is None

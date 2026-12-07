@@ -140,7 +140,11 @@ class Model:
     def __init__(self) -> None:
         """Load the SentenceTransformer used for sequence-embedded queries."""
         model_path = self.model_ref.path_of(settings.transformer_path)
-        self.model = SentenceTransformer(model_path).eval()
+        self.model = SentenceTransformer(
+            model_path,
+            # no pooler weights are saved; see xfmr_rec.models.MODEL_KWARGS
+            model_kwargs={"add_pooling_layer": False},
+        ).eval()
         self.embed_dim: int = self.model.get_embedding_dimension()
         logger.info("model loaded: {}", model_path)
 

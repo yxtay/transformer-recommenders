@@ -20,6 +20,11 @@ if TYPE_CHECKING:
     from transformers.modeling_utils import PreTrainedModel
 
 
+# the BERT pooler is unused (pooling is done by the sentence-transformers Pooling
+# module), so never build or load it
+MODEL_KWARGS: dict[str, bool] = {"add_pooling_layer": False}
+
+
 class ModelConfig(pydantic.BaseModel):
     """Configuration for the sequential transformer model.
 
@@ -100,7 +105,8 @@ def init_bert(config: ModelConfig) -> BertModel:
         max_position_embeddings=config.max_seq_length,
         is_decoder=config.is_decoder,
     )
-    return BertModel(bert_config)
+    # the pooler is unused: sentence-transformers pools the token embeddings itself
+    return BertModel(bert_config, add_pooling_layer=False)
 
 
 def to_sent_transformer(
@@ -137,7 +143,9 @@ def to_sent_transformer(
         model.save_pretrained(tmpdir)
         modules: list[torch.nn.Module] = [
             st_modules.Transformer(
-                tmpdir, tokenizer_name_or_path=config.pretrained_model_name
+                tmpdir,
+                tokenizer_name_or_path=config.pretrained_model_name,
+                model_kwargs=MODEL_KWARGS,
             )
         ]
 
@@ -287,7 +295,9 @@ class RecommenderModel(torch.nn.Module):
             RecommenderModel: Initialised model instance with reconstructed
                 configuration.
         """
-        model = SentenceTransformer(path, device=device, local_files_only=True)
+        model = SentenceTransformer(
+            path, device=device, local_files_only=True, model_kwargs=MODEL_KWARGS
+        )
         logger.info(f"model loaded: {path}")
 
         tokenizer_name = model[0].tokenizer.name_or_path
