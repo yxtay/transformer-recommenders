@@ -239,6 +239,9 @@ class RecommenderModel(torch.nn.Module):
         """
         if self.model is None:
             self.model = init_sent_transformer(self.config, device=device)
+            # SentenceTransformer builds itself in eval mode, which would silently
+            # disable dropout in the BERT encoder; follow this module's mode instead
+            self.model.train(self.training)
 
     def configure_embeddings(self, items_dataset: datasets.Dataset) -> None:
         """Configure pretrained item embeddings and id-to-index mapping.

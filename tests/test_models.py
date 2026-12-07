@@ -198,3 +198,14 @@ def test_pooler_is_never_built(model: RecommenderModel, tmp_path: pathlib.Path) 
     model.save(str(tmp_path))
     loaded = RecommenderModel.load(str(tmp_path))
     assert loaded.model[0].auto_model.pooler is None
+
+
+def test_new_model_trains_but_loaded_model_is_eval(
+    model_config: ModelConfig, tmp_path: pathlib.Path
+) -> None:
+    fresh = RecommenderModel(model_config)
+    assert all(m.training for m in fresh.modules())  # encoder dropout is active
+
+    fresh.save(str(tmp_path))
+    loaded = RecommenderModel.load(str(tmp_path))
+    assert not loaded.model[0].auto_model.training  # inference mode is kept

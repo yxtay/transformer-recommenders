@@ -136,9 +136,6 @@ class RecommenderLightningModule(lp.LightningModule):
         """
         if self.model is None:
             self.model = RecommenderModel(self.config, device=self.device)
-            # SentenceTransformer is built in eval mode, which would silently disable
-            # dropout in the BERT encoder; follow this module's mode instead
-            self.model.train(self.training)
 
         if self.items_dataset is None:
             try:
