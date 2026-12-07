@@ -5,10 +5,12 @@ from typing import TYPE_CHECKING
 import datasets
 import numpy as np
 import pytest
+from transformers import BertTokenizer
 
 from xfmr_rec import datamodule as dm_module
 from xfmr_rec.datamodule import SeqDataModule, SeqDataModuleConfig
 from xfmr_rec.ml_1m import prepare_movielens
+from xfmr_rec.models import ModelConfig
 
 if TYPE_CHECKING:
     import pathlib
@@ -28,7 +30,7 @@ RATINGS = "".join(
 # so counts differ and both val and test users exist after the split
 NUM_ITEMS = 20
 NUM_USERS = 10
-EMBEDDING_DIM = 384
+EMBEDDING_DIM = 32
 BIG_MOVIES = "".join(f"{i}::Movie {i} (2000)::Drama|Comedy\n" for i in range(1, 21))
 BIG_USERS = "".join(f"{u}::F::25::{u}::{10000 + u}\n" for u in range(1, 11))
 BIG_RATINGS = "".join(
@@ -94,3 +96,22 @@ def datamodule(
     dm = SeqDataModule(config)
     dm.setup()
     return dm
+
+
+@pytest.fixture(scope="session")
+def model_config(tmp_path_factory: pytest.TempPathFactory) -> ModelConfig:
+    """Tiny fully-specified config with a local tokenizer, so nothing is downloaded."""
+    tokenizer_dir = tmp_path_factory.mktemp("tokenizer")
+    vocab = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]"]
+    vocab_file = tokenizer_dir / "vocab.txt"
+    vocab_file.write_text("\n".join(vocab))
+    BertTokenizer(str(vocab_file)).save_pretrained(tokenizer_dir)
+    return ModelConfig(
+        vocab_size=len(vocab),
+        hidden_size=EMBEDDING_DIM,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=16,
+        max_seq_length=8,
+        pretrained_model_name=str(tokenizer_dir),
+    )
