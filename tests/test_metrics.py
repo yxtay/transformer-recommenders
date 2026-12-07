@@ -76,10 +76,6 @@ def test_fewer_recommendations_than_top_k_are_padded() -> None:
     assert metrics["retrieval_normalized_dcg"].item() == pytest.approx(0.5)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="padding uses `+=` on the caller's list, mutating rec_ids in place",
-)
 def test_rec_ids_not_mutated() -> None:
     rec_ids = ["a", "b", "c"]
     compute_retrieval_metrics(rec_ids, {"c"}, top_k=5)
