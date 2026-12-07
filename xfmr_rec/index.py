@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import shutil
+import warnings
 from typing import TYPE_CHECKING
 
 import lancedb
@@ -118,9 +119,15 @@ class LanceIndex:
                 config=IvfRq(distance_type="cosine", num_partitions=num_partitions),
             )
 
-        self.table.optimize(
-            cleanup_older_than=dt.timedelta(days=0), delete_unverified=True
-        )
+        # the table was just rebuilt and nothing else uses it yet, so dropping all
+        # old versions is safe and keeps the saved index small
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore", message=r"optimize\(cleanup_older_than=0\)"
+            )
+            self.table.optimize(
+                cleanup_older_than=dt.timedelta(days=0), delete_unverified=True
+            )
 
         self._log_table()
         return self.table

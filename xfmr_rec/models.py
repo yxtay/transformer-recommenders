@@ -8,7 +8,8 @@ import pydantic
 import torch
 import torch.nn.functional as torch_fn
 from loguru import logger
-from sentence_transformers import SentenceTransformer, models
+from sentence_transformers import SentenceTransformer
+from sentence_transformers.sentence_transformer import modules as st_modules
 from transformers import AutoModel, AutoTokenizer
 from transformers.models.bert import BertConfig, BertModel
 
@@ -112,7 +113,7 @@ def to_sent_transformer(
     :class:`sentence_transformers.SentenceTransformer` pipeline.
 
     The provided HF ``model`` is saved to a temporary directory and then
-    loaded into a ``sentence_transformers.models.Transformer`` module.
+    loaded into a ``sentence_transformers.sentence_transformer.modules.Transformer`` module.
     A pooling layer is appended according to ``config.pooling_mode`` and
     an optional normalization layer is added if ``config.is_normalized``
     is True.
@@ -135,16 +136,16 @@ def to_sent_transformer(
     with tempfile.TemporaryDirectory() as tmpdir:
         model.save_pretrained(tmpdir)
         modules: list[torch.nn.Module] = [
-            models.Transformer(
+            st_modules.Transformer(
                 tmpdir, tokenizer_name_or_path=config.pretrained_model_name
             )
         ]
 
     modules.append(
-        models.Pooling(model.config.hidden_size, pooling_mode=config.pooling_mode)
+        st_modules.Pooling(model.config.hidden_size, pooling_mode=config.pooling_mode)
     )
     if config.is_normalized:
-        modules.append(models.Normalize())
+        modules.append(st_modules.Normalize())
 
     return SentenceTransformer(modules=modules, device=device)
 
@@ -360,7 +361,9 @@ class RecommenderModel(torch.nn.Module):
         """
         assert self.id2idx is not None
         item_ids = [item_id for item_id in item_ids if item_id in self.id2idx.index]
-        item_idx = torch.as_tensor(self.id2idx[item_ids].to_numpy(), device=self.device)
+        item_idx = torch.as_tensor(
+            self.id2idx[item_ids].to_numpy(copy=True), device=self.device
+        )
         return self(item_idx[None, :])["sentence_embedding"][0]
 
     def compute_embeds(

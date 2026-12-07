@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 import datasets
 import pytest
 import torch
-from sentence_transformers import SentenceTransformer, models
+from sentence_transformers import SentenceTransformer
+from sentence_transformers.sentence_transformer import modules as st_modules
 from transformers import BertModel
 
 from tests.conftest import EMBEDDING_DIM
@@ -62,8 +63,8 @@ def test_init_sent_transformer(
     st = init_sent_transformer(config)
     assert isinstance(st, SentenceTransformer)
     assert st[1].pooling_mode == "max"
-    assert isinstance(st[-1], models.Normalize) == is_normalized
-    assert st.get_sentence_embedding_dimension() == EMBEDDING_DIM
+    assert isinstance(st[-1], st_modules.Normalize) == is_normalized
+    assert st.get_embedding_dimension() == EMBEDDING_DIM
 
 
 def test_configure_embeddings(
