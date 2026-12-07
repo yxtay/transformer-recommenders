@@ -173,6 +173,20 @@ def test_save_and_reload(
     assert loaded.config.hidden_size == module.config.hidden_size
 
 
+class ModeProbe(lp.Callback):
+    """Record whether the BERT encoder and its dropouts are in training mode."""
+
+    def __init__(self) -> None:
+        self.training: list[bool] = []
+
+    def on_train_batch_start(
+        self, trainer: lp.Trainer, pl_module: lp.LightningModule, *_: object
+    ) -> None:
+        bert = pl_module.model.model[0].auto_model
+        dropouts = [m for m in bert.modules() if isinstance(m, torch.nn.Dropout)]
+        self.training += [bert.training, *(m.training for m in dropouts)]
+
+
 def test_fit_one_batch(
     model_config: ModelConfig, datamodule: SeqDataModule, tmp_path: pathlib.Path
 ) -> None:
@@ -191,7 +205,9 @@ def test_fit_one_batch(
             top_k=TOP_K,
         )
     )
+    probe = ModeProbe()
     trainer = lp.Trainer(
+        callbacks=[probe],
         accelerator="cpu",
         max_epochs=1,
         limit_train_batches=1,
@@ -202,4 +218,7 @@ def test_fit_one_batch(
         default_root_dir=str(tmp_path),
     )
     trainer.fit(lit, datamodule=datamodule)
+    # SentenceTransformer is built in eval mode; training must re-enable dropout
+    assert probe.training
+    assert all(probe.training)
     assert trainer.callback_metrics[settings.metric_name] >= 0
