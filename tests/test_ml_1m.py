@@ -4,31 +4,11 @@ import zipfile
 from typing import TYPE_CHECKING
 
 import polars as pl
-import pytest
 
 from xfmr_rec import ml_1m
 
 if TYPE_CHECKING:
     import pathlib
-
-MOVIES = "1::Toy Story (1995)::Animation|Comedy\n2::Jumanji (1995)::Adventure\n"
-USERS = "1::F::1::10::48067\n2::M::56::16::70072\n"
-# user 1 has 5 events (ts 1..5), user 2 has 5 events (ts 1..5)
-RATINGS = "".join(
-    f"{u}::{m}::{3 + (t % 3)}::{t}\n"
-    for u in (1, 2)
-    for t, m in enumerate([1, 2, 1, 2, 1], start=1)
-)
-
-
-@pytest.fixture
-def src_dir(tmp_path: pathlib.Path) -> pathlib.Path:
-    d = tmp_path / "ml-1m"
-    d.mkdir()
-    (d / "movies.dat").write_text(MOVIES, encoding="iso-8859-1")
-    (d / "users.dat").write_text(USERS)
-    (d / "ratings.dat").write_text(RATINGS)
-    return tmp_path
 
 
 def test_unpack_data(src_dir: pathlib.Path, tmp_path: pathlib.Path) -> None:
