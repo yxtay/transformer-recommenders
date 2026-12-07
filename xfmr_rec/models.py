@@ -35,6 +35,8 @@ class ModelConfig(pydantic.BaseModel):
         num_attention_heads (int | None): Number of attention heads.
         intermediate_size (int | None): Intermediate (FFN) size.
         max_seq_length (int | None): Maximum sequence length.
+        dropout_prob (float): Dropout probability for hidden states and
+            attention probabilities.
         is_decoder (bool): Whether to build the model as a decoder.
         pretrained_model_name (str): Name of the pretrained HF model.
         pooling_mode (Literal): Pooling strategy for sentence embeddings.
@@ -47,6 +49,7 @@ class ModelConfig(pydantic.BaseModel):
     num_attention_heads: int | None = 12
     intermediate_size: int | None = 48
     max_seq_length: int | None = 32
+    dropout_prob: float = 0.1
     is_decoder: bool = True
 
     pretrained_model_name: str = settings.pretrained_model_name
@@ -103,6 +106,8 @@ def init_bert(config: ModelConfig) -> BertModel:
         num_attention_heads=config.num_attention_heads,
         intermediate_size=config.intermediate_size,
         max_position_embeddings=config.max_seq_length,
+        hidden_dropout_prob=config.dropout_prob,
+        attention_probs_dropout_prob=config.dropout_prob,
         is_decoder=config.is_decoder,
     )
     # the pooler is unused: sentence-transformers pools the token embeddings itself
@@ -311,6 +316,7 @@ class RecommenderModel(torch.nn.Module):
         ).model_copy(
             update={
                 "max_seq_length": model_conf.max_position_embeddings,
+                "dropout_prob": model_conf.hidden_dropout_prob,
                 "pretrained_model_name": tokenizer_name,
                 "pooling_mode": pooling_mode,
             }

@@ -52,6 +52,8 @@ def test_init_bert(model_config: ModelConfig) -> None:
     assert bert.config.max_position_embeddings == model_config.max_seq_length
     assert bert.config.is_decoder
     assert bert.pooler is None
+    assert bert.config.hidden_dropout_prob == model_config.dropout_prob
+    assert bert.config.attention_probs_dropout_prob == model_config.dropout_prob
 
 
 @pytest.mark.parametrize("is_normalized", [False, True])
@@ -209,3 +211,18 @@ def test_new_model_trains_but_loaded_model_is_eval(
     fresh.save(str(tmp_path))
     loaded = RecommenderModel.load(str(tmp_path))
     assert not loaded.model[0].auto_model.training  # inference mode is kept
+
+
+def test_dropout_prob_is_configurable_and_survives_load(
+    model_config: ModelConfig, tmp_path: pathlib.Path
+) -> None:
+    rec_model = RecommenderModel(model_config.model_copy(update={"dropout_prob": 0.3}))
+    probs = {
+        m.p
+        for m in rec_model.model[0].auto_model.modules()
+        if isinstance(m, torch.nn.Dropout)
+    }
+    assert probs == {0.3}
+
+    rec_model.save(str(tmp_path))
+    assert RecommenderModel.load(str(tmp_path)).config.dropout_prob == 0.3
