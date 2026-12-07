@@ -8,6 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Install dependencies
 uv sync
 
+# Run tests (index and ml_1m tests are offline; datamodule/trainer tests need data)
+uv run pytest
+
 # Lint and format (via pre-commit)
 uv run ruff check --fix-only --unsafe-fixes .
 uv run ruff format .
