@@ -1,12 +1,96 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import datasets
+import numpy as np
 import pytest
 
+from xfmr_rec import datamodule as dm_module
 from xfmr_rec.datamodule import SeqDataModule, SeqDataModuleConfig
+from xfmr_rec.ml_1m import prepare_movielens
+
+if TYPE_CHECKING:
+    import pathlib
+    from collections.abc import Iterator
+
+# tiny dataset for ml_1m tests
+MOVIES = "1::Toy Story (1995)::Animation|Comedy\n2::Jumanji (1995)::Adventure\n"
+USERS = "1::F::1::10::48067\n2::M::56::16::70072\n"
+# user 1 has 5 events (ts 1..5), user 2 has 5 events (ts 1..5)
+RATINGS = "".join(
+    f"{u}::{m}::{3 + (t % 3)}::{t}\n"
+    for u in (1, 2)
+    for t, m in enumerate([1, 2, 1, 2, 1], start=1)
+)
+
+# larger dataset for datamodule tests: user u has 10 + u events on distinct items,
+# so counts differ and both val and test users exist after the split
+NUM_ITEMS = 20
+NUM_USERS = 10
+EMBEDDING_DIM = 384
+BIG_MOVIES = "".join(f"{i}::Movie {i} (2000)::Drama|Comedy\n" for i in range(1, 21))
+BIG_USERS = "".join(f"{u}::F::25::{u}::{10000 + u}\n" for u in range(1, 11))
+BIG_RATINGS = "".join(
+    f"{u}::{(u + k) % NUM_ITEMS + 1}::{3 + k % 3}::{k + 1}\n"
+    for u in range(1, NUM_USERS + 1)
+    for k in range(10 + u)
+)
+
+
+def write_ml_1m(
+    root: pathlib.Path, movies: str, users: str, ratings: str
+) -> pathlib.Path:
+    d = root / "ml-1m"
+    d.mkdir()
+    (d / "movies.dat").write_text(movies, encoding="iso-8859-1")
+    (d / "users.dat").write_text(users)
+    (d / "ratings.dat").write_text(ratings)
+    return root
+
+
+@pytest.fixture
+def src_dir(tmp_path: pathlib.Path) -> pathlib.Path:
+    return write_ml_1m(tmp_path, MOVIES, USERS, RATINGS)
+
+
+class FakeSentenceTransformer:
+    """Offline stand-in that returns random embeddings instead of downloading."""
+
+    def __init__(self, model_name: str) -> None:
+        self.model_name = model_name
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        rng = np.random.default_rng(0)
+        return rng.standard_normal((len(texts), EMBEDDING_DIM)).astype(np.float32)
 
 
 @pytest.fixture(scope="module")
-def datamodule():
-    config = SeqDataModuleConfig(num_workers=0, batch_size=2)
+def offline_datasets(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    with pytest.MonkeyPatch.context() as mp:
+        # avoid downloading the sentence-transformer model
+        mp.setattr(dm_module, "SentenceTransformer", FakeSentenceTransformer)
+        # keep the HF datasets cache hermetic
+        cache = tmp_path_factory.mktemp("hf_cache")
+        mp.setattr(datasets.config, "HF_DATASETS_CACHE", str(cache))
+        yield
+
+
+@pytest.fixture(scope="module")
+def datamodule(
+    tmp_path_factory: pytest.TempPathFactory, offline_datasets: None
+) -> SeqDataModule:
+    root = write_ml_1m(
+        tmp_path_factory.mktemp("ml_1m"), BIG_MOVIES, BIG_USERS, BIG_RATINGS
+    )
+    prepare_movielens(str(root))
+    config = SeqDataModuleConfig(
+        data_dir=str(root),
+        items_parquet=str(root / "ml-1m" / "items.parquet"),
+        users_parquet=str(root / "ml-1m" / "users.parquet"),
+        num_workers=0,
+        batch_size=2,
+    )
     dm = SeqDataModule(config)
-    dm.prepare_data()
     dm.setup()
     return dm
