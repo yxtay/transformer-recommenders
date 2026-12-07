@@ -20,12 +20,12 @@ if TYPE_CHECKING:
     import bentoml
 
 
-def call_api(
+def test_bento(
     service: type[bentoml.Service[Any]], api_name: str, api_input: dict[str, Any]
 ) -> dict[str, Any]:
-    """Invoke a BentoML service endpoint using a Starlette test client."""
     from starlette.testclient import TestClient
 
+    """Invoke a BentoML service endpoint using a Starlette test client."""
     # disable prometheus, which can cause duplicated metrics error with repeated runs
     service.config["metrics"] = {"enabled": False}
 
@@ -36,11 +36,11 @@ def call_api(
         return response.json()
 
 
-def smoke_test(service: type[bentoml.Service[Any]]) -> None:
+def test_queries(service: type[bentoml.Service[Any]]) -> None:
     """Execute a set of sanity-check API calls against a BentoML service."""
     import rich
 
-    example_item_data = call_api(service, "item_id", {"item_id": "1"})
+    example_item_data = test_bento(service, "item_id", {"item_id": "1"})
     example_item = ItemQuery.model_validate(example_item_data)
     rich.print(example_item)
     exclude_fields = {"embedding"}
@@ -48,7 +48,7 @@ def smoke_test(service: type[bentoml.Service[Any]]) -> None:
         exclude=exclude_fields
     ), f"{example_item = } != {EXAMPLE_ITEM = }"
 
-    example_user_data = call_api(service, "user_id", {"user_id": "1"})
+    example_user_data = test_bento(service, "user_id", {"user_id": "1"})
     example_user = UserQuery.model_validate(example_user_data)
     rich.print(example_user)
     exclude_fields = {"history", "target"}
@@ -57,14 +57,14 @@ def smoke_test(service: type[bentoml.Service[Any]]) -> None:
     ), f"{example_user = } != {EXAMPLE_USER = }"
 
     limit = 5
-    item_recs = call_api(
+    item_recs = test_bento(
         service, "recommend_with_item_id", {"item_id": "1", "limit": limit}
     )
     item_recs = pydantic.TypeAdapter(list[ItemCandidate]).validate_python(item_recs)
     rich.print(item_recs)
     assert len(item_recs) == limit, f"{len(item_recs) = } != {limit}"
 
-    user_recs = call_api(
+    user_recs = test_bento(
         service, "recommend_with_user_id", {"user_id": "1", "limit": limit}
     )
     user_recs = pydantic.TypeAdapter(list[ItemCandidate]).validate_python(user_recs)
@@ -77,7 +77,7 @@ def main(ckpt_path: str = "") -> None:
     cli = LightningCLI(RecommenderLightningModule, SeqDataModule, model_name="xfmr_rec")
     trainer = cli.prepare_trainer(ckpt_path=ckpt_path)
     cli.save_model(trainer=trainer)
-    smoke_test(Service)
+    test_queries(Service)
 
 
 def cli_main() -> None:

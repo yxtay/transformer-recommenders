@@ -39,7 +39,7 @@ def squared_distance_matrix(
         query_embed (torch.Tensor): Query embeddings of shape
             ``(batch_size, embedding_dim)``.
         candidate_embed (torch.Tensor): Candidate embeddings of shape
-            ``(batch_size, num_candidates, embedding_dim)``.
+            ``(num_candidates, embedding_dim)``.
 
     Returns:
         torch.Tensor: Tensor of shape ``(batch_size, num_candidates)`` with
@@ -57,8 +57,7 @@ def dot_product_matrix(
         query_embed (torch.Tensor): Query embeddings of shape
             ``(batch_size, embedding_dim)``.
         candidate_embed (torch.Tensor): Candidate embeddings of shape
-            ``(num_candidates, embedding_dim)`` or
-            ``(batch_size, num_candidates, embedding_dim)`` depending on use.
+            ``(num_candidates, embedding_dim)``.
 
     Returns:
         torch.Tensor: ``(batch_size, num_candidates)`` tensor of dot-product
@@ -398,7 +397,10 @@ class LogitsStatistics(EmbedLoss):
             if value.numel() > 0:
                 stats |= {
                     f"logits/{key}/mean": value.mean().item(),
-                    f"logits/{key}/std": value.std().item(),
+                    # a single value has no sample variance; report 0 instead of NaN
+                    f"logits/{key}/std": value.std(
+                        correction=int(value.numel() > 1)
+                    ).item(),
                     f"logits/{key}/min": value.min().item(),
                     f"logits/{key}/max": value.max().item(),
                 }

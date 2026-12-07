@@ -70,45 +70,6 @@ class ItemCandidate(pydantic.BaseModel):
     score: float
 
 
-def pad_input_embeds(
-    queries: list[Query], max_seq_length: int, embed_dim: int
-) -> torch.Tensor:
-    """Right-pad each query's ``input_embeds`` (last ``max_seq_length`` rows) into a batch."""
-    return pad_sequence(
-        [
-            torch.as_tensor(query.input_embeds[-max_seq_length:])
-            if query.input_embeds is not None
-            else torch.zeros(1, embed_dim)
-            for query in queries
-        ],
-        batch_first=True,
-    )
-
-
-def select_item_embeds(
-    item_ids: list[str], items: dict[str, ItemQuery], max_seq_length: int
-) -> tuple[list[str], np.ndarray | None]:
-    """Keep known ids, truncate to the last ``max_seq_length`` and stack their embeddings."""
-    item_ids = [item_id for item_id in item_ids if item_id in items][-max_seq_length:]
-    embeddings = [items[item_id].embedding for item_id in item_ids]
-    return item_ids, np.stack(embeddings) if embeddings else None
-
-
-def build_user_query(
-    user: UserQuery, exclude_ids: list[str] | None, limit: int
-) -> Query:
-    """Build a recommendation query from a user's history followed by target items."""
-    item_ids: list[str] = []
-    item_texts: list[str] = []
-    for activity in (user.history, user.target):
-        if activity:
-            item_ids += activity.item_id
-            item_texts += activity.item_text
-    return Query(
-        item_ids=item_ids, item_texts=item_texts, exclude_ids=exclude_ids, limit=limit
-    )
-
-
 EXAMPLE_ITEM = ItemQuery(
     item_id="1",
     item_text='{"title":"Toy Story (1995)","genres":["Animation","Children\'s","Comedy"]}',
@@ -153,9 +114,15 @@ class Model:
     @torch.inference_mode()
     def embed(self, queries: list[Query]) -> list[Query]:
         """Embed a batch of queries using the SentenceTransformer."""
-        inputs_embeds = pad_input_embeds(
-            queries, self.max_seq_length(), self.embed_dim
-        ).to(self.model.device)
+        inputs_embeds = [
+            torch.as_tensor(query.input_embeds[-self.max_seq_length() :])
+            if query.input_embeds is not None
+            else torch.zeros(1, self.embed_dim)
+            for query in queries
+        ]
+        inputs_embeds = pad_sequence(inputs_embeds, batch_first=True).to(
+            self.model.device
+        )
 
         attention_mask = (inputs_embeds != 0).any(-1)
         embeddings = self.model(
@@ -265,9 +232,10 @@ class Service:
         items: dict[str, ItemQuery] = await self.item_index.to_async.get_ids(
             query.item_ids
         )
-        query.item_ids, query.input_embeds = select_item_embeds(
-            query.item_ids, items, await self.model.to_async.max_seq_length()
-        )
+        item_ids = [item_id for item_id in query.item_ids if item_id in items]
+        query.item_ids = item_ids[-await self.model.to_async.max_seq_length() :]
+        embeddings = [items[item_id].embedding for item_id in query.item_ids]
+        query.input_embeds = np.stack(embeddings) if embeddings else None
         return query
 
     @bentoml.api()
@@ -309,7 +277,21 @@ class Service:
         limit: int = settings.top_k,
     ) -> list[ItemCandidate]:
         user = await self.user_id(user_id)
-        query = build_user_query(user, exclude_ids, limit)
+        item_ids: list[str] = []
+        item_texts: list[str] = []
+        if user.history:
+            item_ids += user.history.item_id
+            item_texts += user.history.item_text
+        if user.target:
+            item_ids += user.target.item_id
+            item_texts += user.target.item_text
+
+        query = Query(
+            item_ids=item_ids,
+            item_texts=item_texts,
+            exclude_ids=exclude_ids,
+            limit=limit,
+        )
         return await self.recommend_with_query(query)
 
     @bentoml.api()
