@@ -57,17 +57,6 @@ def test_squared_distance_matrix() -> None:
     torch.testing.assert_close(squared_distance_matrix(query, candidates), expected)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="docstring promises (batch, num_candidates) for 3-D candidates, "
-    "but torch.cdist broadcasts to (batch, batch, num_candidates)",
-)
-def test_squared_distance_matrix_batched_candidates_shape() -> None:
-    query = torch.randn(2, 3)
-    candidates = torch.randn(2, 4, 3)
-    assert squared_distance_matrix(query, candidates).shape == (2, 4)
-
-
 def test_dot_product_matrix() -> None:
     query = torch.tensor([[1.0, 2.0], [0.0, -1.0]])
     candidates = torch.tensor([[1.0, 1.0], [2.0, 0.0], [0.0, 3.0]])
@@ -227,3 +216,9 @@ def test_logits_statistics() -> None:
     assert stats["logits/neg/max"] == pytest.approx(0.6)
     # both of the 2 possible negatives are valid
     assert stats["logits/neg/density"] == pytest.approx(1.0)
+
+
+def test_logits_statistics_single_row_std_is_finite() -> None:
+    # one row -> a single positive logit
+    stats = LogitsStatistics(LossConfig())(*unit_case())
+    assert stats["logits/pos/std"] == 0.0

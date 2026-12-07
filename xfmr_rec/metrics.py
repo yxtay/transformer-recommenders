@@ -28,8 +28,9 @@ def compute_retrieval_metrics(
     Key behaviour
     - If either ``rec_ids`` or ``target_ids`` is empty, an empty dict
         is returned because there is nothing meaningful to evaluate.
-    - ``top_k`` is clipped to ``len(rec_ids)`` so callers may pass a
-        larger cutoff safely.
+    - ``rec_ids`` shorter than ``top_k`` is padded with empty strings, so
+        metrics are always evaluated at a fixed cutoff of ``top_k`` (e.g.
+        3 hits in 3 recs with ``top_k=5`` gives precision 0.6, not 1.0).
     - Some retrieval metrics expect a complete candidate set. To support
         those, the function constructs ``all_items`` by placing ``rec_ids``
         first and appending any ground-truth items not already present.
@@ -40,9 +41,8 @@ def compute_retrieval_metrics(
         target_ids (set[str] | list[str]): Iterable of ground-truth positive
             item IDs for the query. Can be a list or set; duplicates are
             ignored.
-        top_k (int): Cutoff at which to evaluate rank-sensitive metrics. If
-            ``top_k`` is greater than ``len(rec_ids)`` it will be reduced
-            to ``len(rec_ids)``.
+        top_k (int): Cutoff at which to evaluate rank-sensitive metrics.
+            ``rec_ids`` is padded up to this length when shorter.
 
     Returns:
         dict[str, torch.Tensor]: Mapping from metric function name (the
@@ -62,10 +62,8 @@ def compute_retrieval_metrics(
     if len(target_ids) == 0:
         return {}
 
-    rec_ids_padded = rec_ids
-    if len(rec_ids_padded) < top_k:
-        # pad rec_ids with empty string if fewer than top_k items
-        rec_ids_padded += [""] * (top_k - len(rec_ids_padded))
+    # pad rec_ids with empty string if fewer than top_k items, without mutating the input
+    rec_ids_padded = [*rec_ids, *[""] * (top_k - len(rec_ids))]
 
     target_ids = set(target_ids)
     # rec_ids first, followed by any missing target_ids appended at the end
