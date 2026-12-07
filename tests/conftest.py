@@ -112,6 +112,6 @@ def model_config(tmp_path_factory: pytest.TempPathFactory) -> ModelConfig:
         num_hidden_layers=1,
         num_attention_heads=2,
         intermediate_size=16,
-        max_seq_length=8,
+        max_seq_length=32,
         pretrained_model_name=str(tokenizer_dir),
     )

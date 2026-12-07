@@ -105,12 +105,12 @@ def test_forward_idx_matches_embeds(model: RecommenderModel) -> None:
 
 
 def test_forward_truncates_to_max_seq_length(model: RecommenderModel) -> None:
-    long_idx = torch.tensor([[1, 2, 3, 4, 5] * 3])  # 15 > max_seq_length 8
-    assert model.max_seq_length == 8
+    long_idx = torch.tensor([[1, 2, 3, 4, 5] * 8])  # 40 > max_seq_length 32
+    assert model.max_seq_length == 32
     with torch.no_grad():
         out = model(long_idx)
-        tail = model(long_idx[:, -8:])
-    assert out["token_embeddings"].shape[1] == 8
+        tail = model(long_idx[:, -32:])
+    assert out["token_embeddings"].shape[1] == 32
     torch.testing.assert_close(out["sentence_embedding"], tail["sentence_embedding"])
 
 
@@ -182,14 +182,8 @@ def test_save_load_roundtrip(model: RecommenderModel, tmp_path: pathlib.Path) ->
     loaded.eval()
     with torch.no_grad():
         expected = model(item_embeds=item_embeds)["sentence_embedding"]
-        actual = (
-            loaded(item_embeds=item_embeds)
-            if False
-            else loaded.model(
-                {
-                    "inputs_embeds": item_embeds,
-                    "attention_mask": torch.ones(1, 3).long(),
-                }
-            )["sentence_embedding"]
-        )
+        # loaded model has no item embeddings configured, so call the encoder directly
+        actual = loaded.model(
+            {"inputs_embeds": item_embeds, "attention_mask": torch.ones(1, 3).long()}
+        )["sentence_embedding"]
     torch.testing.assert_close(actual, expected)
