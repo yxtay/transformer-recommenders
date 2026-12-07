@@ -33,6 +33,7 @@ dev = [
   "huggingface-hub[cli]>=0.35",
   "pyarrow-stubs>=20.0",
   "pytest~=9.0",
+  "pytest-cov>=7.1.0",
   "standard-imghdr~=3.13",
 ]
 
@@ -65,6 +66,14 @@ torch = [{ index = "torch-cpu" }]
 name = "torch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[tool.coverage.run]
+source = ["xfmr_rec"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]
 
 [tool.ruff]
 fix = true

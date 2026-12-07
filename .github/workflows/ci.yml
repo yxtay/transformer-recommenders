@@ -46,7 +46,7 @@ jobs:
 
       - run: uv sync && uv pip list
 
-      - run: uv run pytest
+      - run: uv run pytest --cov --cov-report=term-missing:skip-covered --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
 
       - if: ${{ success() || failure() }}
         run: uv run train fit --print_config
