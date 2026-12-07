@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 uv sync
 
 # Run tests (index and ml_1m tests are offline; datamodule/trainer tests need data)
-uv run pytest
+uv run pytest --cov  # coverage for xfmr_rec (report in terminal)
 
 # Lint and format (via pre-commit)
 uv run ruff check --fix-only --unsafe-fixes .
