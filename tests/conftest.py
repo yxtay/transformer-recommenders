@@ -65,6 +65,8 @@ def _tmp_cwd(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     with pytest.MonkeyPatch.context() as mp:
         mp.chdir(cwd)
         mp.setenv("BENTOML_HOME", str(cwd / "bentoml"))
+        # the CLI's MLflow logger would otherwise report to a real tracking server
+        mp.delenv("MLFLOW_TRACKING_URI", raising=False)
         yield
 
 

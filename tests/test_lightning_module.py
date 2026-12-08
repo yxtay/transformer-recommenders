@@ -199,3 +199,32 @@ def test_fit_one_batch(
     assert probe.training
     assert all(probe.training)
     assert trainer.callback_metrics[settings.metric_name] >= 0
+
+
+def test_stages_with_best_checkpoint(
+    model_config: ModelConfig, datamodule: SeqDataModule, tmp_path: pathlib.Path
+) -> None:
+    lit = RecommenderLightningModule(
+        make_lightning_config(model_config, tmp_path / "lance", TOP_K)
+    )
+    trainer = lp.Trainer(
+        accelerator="cpu",
+        max_epochs=1,
+        limit_train_batches=1,
+        limit_val_batches=1,
+        limit_test_batches=1,
+        limit_predict_batches=1,
+        logger=False,
+        enable_progress_bar=False,
+        default_root_dir=str(tmp_path),
+    )
+    trainer.fit(lit, datamodule=datamodule)
+    ckpt_path = trainer.checkpoint_callback.best_model_path
+    assert ckpt_path
+
+    val = trainer.validate(ckpt_path="best", datamodule=datamodule)[0]
+    test = trainer.test(ckpt_path="best", datamodule=datamodule)[0]
+    preds = trainer.predict(ckpt_path="best", datamodule=datamodule)
+    assert settings.metric_name in val
+    assert "test/retrieval_normalized_dcg" in test
+    assert preds

@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
+import pathlib
 from typing import TYPE_CHECKING
 
 import polars as pl
 import pytest
+from bentoml._internal.configuration.containers import BentoMLContainer
 
 from tests.conftest import BIG_MOVIES, BIG_RATINGS, BIG_USERS, write_ml_1m
 from xfmr_rec.deploy import smoke_test
 from xfmr_rec.ml_1m import prepare_movielens
 from xfmr_rec.service import ItemQuery, Service, UserQuery
-from xfmr_rec.trainer import LightningCLI
+from xfmr_rec.trainer import LightningCLI, RecommenderLightningModule
 
 if TYPE_CHECKING:
-    import pathlib
-
     import lightning.pytorch.cli as lp_cli
 
     from xfmr_rec.models import ModelConfig
@@ -68,6 +68,8 @@ def test_save_model_and_serve(
     fitted: lp_cli.LightningCLI, data_dir: pathlib.Path
 ) -> None:
     """The saved artifacts load in the BentoML service and answer every endpoint."""
+    # guard: the store is cached per process, so it must already be the scratch one
+    assert BentoMLContainer.bentoml_home.get() == str(pathlib.Path.cwd() / "bentoml")
     LightningCLI().save_model(trainer=fitted.trainer)
 
     items = pl.read_parquet(data_dir / "ml-1m" / "items.parquet")
@@ -97,3 +99,9 @@ def test_prepare_trainer_from_checkpoint(fitted: lp_cli.LightningCLI) -> None:
     assert ckpt_path
     trainer = LightningCLI().prepare_trainer(ckpt_path=ckpt_path)
     assert trainer.model is not None
+
+
+def test_load_from_cli_checkpoint(fitted: lp_cli.LightningCLI) -> None:
+    ckpt_path = fitted.trainer.checkpoint_callback.best_model_path
+    loaded = RecommenderLightningModule.load_from_checkpoint(ckpt_path)
+    assert loaded.config == fitted.trainer.lightning_module.config
