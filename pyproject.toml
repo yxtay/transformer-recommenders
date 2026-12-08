@@ -79,6 +79,15 @@ filterwarnings = [
   "ignore:The '.*dataloader' does not have many workers:UserWarning",
   # LightningCLI(args=...) inside pytest, where sys.argv holds pytest's own flags
   "ignore:LightningCLI's args parameter:UserWarning",
+  # LightningCLI and BentoML internals, in code we do not control
+  "ignore:(?s).*was deprecated in v4.49.0:DeprecationWarning",
+  "ignore:(?s).*JsonargparseDeprecationWarning per type:DeprecationWarning",
+  "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning",
+  "ignore:Accessing the 'model_fields' attribute on the instance:Warning",
+  "ignore:The ``noload`` loader strategy:Warning",
+  # expected for one-batch, unseeded unit-test fits
+  "ignore:No seed found:UserWarning",
+  "ignore:The number of training batches .* is smaller than the logging interval:UserWarning",
 ]
 
 [tool.coverage.run]
