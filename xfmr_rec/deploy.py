@@ -36,25 +36,32 @@ def call_api(
         return response.json()
 
 
-def smoke_test(service: type[bentoml.Service[Any]]) -> None:
-    """Execute a set of sanity-check API calls against a BentoML service."""
+def smoke_test(
+    service: type[bentoml.Service[Any]],
+    example_item: ItemQuery = EXAMPLE_ITEM,
+    example_user: UserQuery = EXAMPLE_USER,
+) -> None:
+    """Execute a set of sanity-check API calls against a BentoML service.
+
+    ``example_item`` and ``example_user`` are the expected records for id ``"1"``.
+    """
     import rich
 
-    example_item_data = call_api(service, "item_id", {"item_id": "1"})
-    example_item = ItemQuery.model_validate(example_item_data)
-    rich.print(example_item)
+    item_data = call_api(service, "item_id", {"item_id": "1"})
+    item = ItemQuery.model_validate(item_data)
+    rich.print(item)
     exclude_fields = {"embedding"}
-    assert example_item.model_dump(exclude=exclude_fields) == EXAMPLE_ITEM.model_dump(
+    assert item.model_dump(exclude=exclude_fields) == example_item.model_dump(
         exclude=exclude_fields
-    ), f"{example_item = } != {EXAMPLE_ITEM = }"
+    ), f"{item = } != {example_item = }"
 
-    example_user_data = call_api(service, "user_id", {"user_id": "1"})
-    example_user = UserQuery.model_validate(example_user_data)
-    rich.print(example_user)
+    user_data = call_api(service, "user_id", {"user_id": "1"})
+    user = UserQuery.model_validate(user_data)
+    rich.print(user)
     exclude_fields = {"history", "target"}
-    assert example_user.model_dump(exclude=exclude_fields) == EXAMPLE_USER.model_dump(
+    assert user.model_dump(exclude=exclude_fields) == example_user.model_dump(
         exclude=exclude_fields
-    ), f"{example_user = } != {EXAMPLE_USER = }"
+    ), f"{user = } != {example_user = }"
 
     limit = 5
     item_recs = call_api(

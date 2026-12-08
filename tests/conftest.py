@@ -9,8 +9,11 @@ from transformers import BertTokenizer
 
 from xfmr_rec import datamodule as dm_module
 from xfmr_rec.datamodule import SeqDataModule, SeqDataModuleConfig
+from xfmr_rec.index import LanceIndexConfig
 from xfmr_rec.ml_1m import prepare_movielens
 from xfmr_rec.models import ModelConfig
+from xfmr_rec.settings import settings
+from xfmr_rec.trainer import LightningConfig
 
 if TYPE_CHECKING:
     import pathlib
@@ -49,6 +52,22 @@ def write_ml_1m(
     (d / "users.dat").write_text(users)
     (d / "ratings.dat").write_text(ratings)
     return root
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _tmp_cwd(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Run in a scratch dir so relative defaults (lance_db, lightning_logs, mlruns) don't leak.
+
+    BentoML's model store is moved there too; it is resolved lazily, so this must
+    run before the first store access.
+    """
+    cwd = tmp_path_factory.mktemp("cwd")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.chdir(cwd)
+        mp.setenv("BENTOML_HOME", str(cwd / "bentoml"))
+        # the CLI's MLflow logger would otherwise report to a real tracking server
+        mp.delenv("MLFLOW_TRACKING_URI", raising=False)
+        yield
 
 
 @pytest.fixture
@@ -114,4 +133,22 @@ def model_config(tmp_path_factory: pytest.TempPathFactory) -> ModelConfig:
         intermediate_size=16,
         max_seq_length=32,
         pretrained_model_name=str(tokenizer_dir),
+    )
+
+
+def make_lightning_config(
+    model_config: ModelConfig, lance_path: pathlib.Path | str, top_k: int = 5
+) -> LightningConfig:
+    """Tiny ``LightningConfig`` whose Lance indexes live under ``lance_path``."""
+    return LightningConfig(
+        **model_config.model_dump(),
+        items_config=LanceIndexConfig(
+            lancedb_path=str(lance_path),
+            table_name=settings.items_table_name,
+            embedding_col="embedding",
+        ),
+        users_config=LanceIndexConfig(
+            lancedb_path=str(lance_path), table_name=settings.users_table_name
+        ),
+        top_k=top_k,
     )
