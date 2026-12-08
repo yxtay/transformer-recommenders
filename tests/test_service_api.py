@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from xfmr_rec.models import ModelConfig
 
 
-def fn(cls: Any, name: str) -> Any:  # noqa: ANN401
+def fn(cls: Any, name: str) -> Any:
     """Return the plain function behind a ``@bentoml.service`` method."""
     attr = vars(cls.inner)[name]
     return getattr(attr, "func", attr)
@@ -49,7 +49,7 @@ def bind(cls: Any, stub: types.SimpleNamespace) -> types.SimpleNamespace:
     return stub
 
 
-def run(coro: Any) -> Any:  # noqa: ANN401
+def run(coro: Any) -> Any:
     return asyncio.run(coro)
 
 
@@ -64,7 +64,7 @@ def item(item_id: str, value: float = 0.0) -> ItemQuery:
 # ── ItemIndex / UserIndex (real LanceDB in a tmp dir) ─────────────────────
 
 
-def stub_index(cls: Any, root: pathlib.Path, table_name: str) -> Any:  # noqa: ANN401
+def stub_index(cls: Any, root: pathlib.Path, table_name: str) -> Any:
     obj = object.__new__(cls.inner)
     obj.model_ref = types.SimpleNamespace(path_of=lambda path: str(root / path))
     cls.inner.__init__(obj)
@@ -73,7 +73,7 @@ def stub_index(cls: Any, root: pathlib.Path, table_name: str) -> Any:  # noqa: A
 
 
 @pytest.fixture
-def item_index(tmp_path: pathlib.Path) -> Any:  # noqa: ANN401
+def item_index(tmp_path: pathlib.Path) -> Any:
     rng = np.random.default_rng(0)
     data = pa.Table.from_pylist(
         [
@@ -96,7 +96,7 @@ def item_index(tmp_path: pathlib.Path) -> Any:  # noqa: ANN401
 
 
 @pytest.fixture
-def user_index(tmp_path: pathlib.Path) -> Any:  # noqa: ANN401
+def user_index(tmp_path: pathlib.Path) -> Any:
     activity = {"item_id": ["1", "2"], "item_text": ["a", "b"]}
     data = pa.Table.from_pylist(
         [
@@ -113,7 +113,7 @@ def user_index(tmp_path: pathlib.Path) -> Any:  # noqa: ANN401
     return stub_index(UserIndex, tmp_path, settings.users_table_name)
 
 
-def test_item_index_get_id(item_index: Any) -> None:  # noqa: ANN401
+def test_item_index_get_id(item_index: Any) -> None:
     result = fn(ItemIndex, "get_id")(item_index, "3")
     assert isinstance(result, ItemQuery)
     assert (result.item_id, result.item_text) == ("3", "text 3")
@@ -121,18 +121,18 @@ def test_item_index_get_id(item_index: Any) -> None:  # noqa: ANN401
     assert result.embedding.shape == (EMBEDDING_DIM,)
 
 
-def test_item_index_get_id_not_found(item_index: Any) -> None:  # noqa: ANN401
+def test_item_index_get_id_not_found(item_index: Any) -> None:
     with pytest.raises(NotFound, match="item not found"):
         fn(ItemIndex, "get_id")(item_index, "missing")
 
 
-def test_item_index_get_ids(item_index: Any) -> None:  # noqa: ANN401
+def test_item_index_get_ids(item_index: Any) -> None:
     result = fn(ItemIndex, "get_ids")(item_index, ["1", "2", "missing"])
     assert set(result) == {"1", "2"}
     assert result["2"].item_text == "text 2"
 
 
-def test_item_index_search(item_index: Any) -> None:  # noqa: ANN401
+def test_item_index_search(item_index: Any) -> None:
     embedding = fn(ItemIndex, "get_id")(item_index, "5").embedding
     result = fn(ItemIndex, "search")(
         item_index, Query(embedding=embedding, exclude_ids=["5"], limit=3)
@@ -143,14 +143,14 @@ def test_item_index_search(item_index: Any) -> None:  # noqa: ANN401
     assert [c.score for c in result] == sorted((c.score for c in result), reverse=True)
 
 
-def test_user_index_get_id(user_index: Any) -> None:  # noqa: ANN401
+def test_user_index_get_id(user_index: Any) -> None:
     result = fn(UserIndex, "get_id")(user_index, "7")
     assert isinstance(result, UserQuery)
     assert result.user_id == "7"
     assert result.history == Activity(item_id=["1", "2"], item_text=["a", "b"])
 
 
-def test_user_index_get_id_not_found(user_index: Any) -> None:  # noqa: ANN401
+def test_user_index_get_id_not_found(user_index: Any) -> None:
     with pytest.raises(NotFound, match="user not found"):
         fn(UserIndex, "get_id")(user_index, "missing")
 
@@ -198,12 +198,12 @@ def test_model_embed_ignores_batch_padding(model_stub: types.SimpleNamespace) ->
 # ── Service orchestration (stubbed dependencies) ──────────────────────────
 
 
-def make_service(**deps: Any) -> types.SimpleNamespace:  # noqa: ANN401
+def make_service(**deps: Any) -> types.SimpleNamespace:
     stub = types.SimpleNamespace(**deps)
     return bind(Service, stub)
 
 
-def async_ns(**methods: Any) -> types.SimpleNamespace:  # noqa: ANN401
+def async_ns(**methods: Any) -> types.SimpleNamespace:
     return types.SimpleNamespace(to_async=types.SimpleNamespace(**methods))
 
 

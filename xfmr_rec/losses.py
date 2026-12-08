@@ -7,6 +7,9 @@ import pydantic
 import torch
 import torch.nn.functional as torch_fn
 
+QUERY_NDIM = 2
+CANDIDATE_NDIM = 3
+
 
 class LossConfig(pydantic.BaseModel):
     """Configuration for embedding losses.
@@ -162,10 +165,10 @@ class EmbedLoss(torch.nn.Module, abc.ABC):
                 dimensions or if batch/embedding sizes mismatch. The method
                 now uses assertions for concise runtime checks.
         """
-        assert query_embed.dim() == 2, (
+        assert query_embed.dim() == QUERY_NDIM, (
             f"{query_embed.dim() = }, {query_embed.size() = }"
         )
-        assert candidate_embed.dim() == 3, (
+        assert candidate_embed.dim() == CANDIDATE_NDIM, (
             f"{candidate_embed.dim() = }, {candidate_embed.size() = }"
         )
         assert query_embed.size(0) == candidate_embed.size(0), (
