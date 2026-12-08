@@ -87,8 +87,6 @@ filterwarnings = [
   "ignore:The ``noload`` loader strategy:Warning",
   # expected for one-batch, unseeded unit-test fits
   "ignore:No seed found:UserWarning",
-  # deploy restores a checkpoint into a temp dirpath on purpose
-  "ignore:The dirpath has changed from:UserWarning",
   "ignore:The number of training batches .* is smaller than the logging interval:UserWarning",
 ]
 

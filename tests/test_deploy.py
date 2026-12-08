@@ -85,6 +85,8 @@ def test_save_model_and_serve(
     )
 
 
+# deploy restores the checkpoint into a temp dirpath on purpose
+@pytest.mark.filterwarnings("ignore:The dirpath has changed from:UserWarning")
 @pytest.mark.parametrize("stage", ["validate", "test", "predict"])
 def test_prepare_trainer_from_checkpoint(
     fitted: lp_cli.LightningCLI, stage: str
@@ -93,6 +95,8 @@ def test_prepare_trainer_from_checkpoint(
     assert ckpt_path
     trainer = LightningCLI().prepare_trainer(ckpt_path=ckpt_path, stage=stage)
     assert trainer.state.finished
+    # every stage must have indexed the data, even when it yields no metrics
+    assert trainer.lightning_module.items_index.table is not None
     if stage != "predict":
         assert (
             f"{'val' if stage == 'validate' else stage}/retrieval_normalized_dcg"
