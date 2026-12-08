@@ -77,6 +77,8 @@ filterwarnings = [
   # unit tests call steps directly, without a Trainer, and use num_workers=0
   "ignore:You are trying to `self.log:UserWarning",
   "ignore:The '.*dataloader' does not have many workers:UserWarning",
+  # LightningCLI(args=...) inside pytest, where sys.argv holds pytest's own flags
+  "ignore:LightningCLI's args parameter:UserWarning",
 ]
 
 [tool.coverage.run]

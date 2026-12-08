@@ -56,9 +56,15 @@ def write_ml_1m(
 
 @pytest.fixture(scope="session", autouse=True)
 def _tmp_cwd(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
-    """Run in a scratch dir so relative defaults (lance_db, lightning_logs, mlruns) don't leak."""
+    """Run in a scratch dir so relative defaults (lance_db, lightning_logs, mlruns) don't leak.
+
+    BentoML's model store is moved there too; it is resolved lazily, so this must
+    run before the first store access.
+    """
+    cwd = tmp_path_factory.mktemp("cwd")
     with pytest.MonkeyPatch.context() as mp:
-        mp.chdir(tmp_path_factory.mktemp("cwd"))
+        mp.chdir(cwd)
+        mp.setenv("BENTOML_HOME", str(cwd / "bentoml"))
         yield
 
 
