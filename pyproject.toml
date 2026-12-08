@@ -120,8 +120,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
-  "ANN401", # any-type
-  "ARG",    # unused-arguments (fixtures, hook signatures)
+  "ANN401",  # any-type
+  "ARG",     # unused-arguments (fixtures, hook signatures)
   "PLR2004", # magic-value-comparison
 ]
 
