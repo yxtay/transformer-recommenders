@@ -496,4 +496,3 @@ class LightningCLI:
 def main() -> None:
     """Module entrypoint to run experiments via LightningCLI."""
     LightningCLI().main()
-
