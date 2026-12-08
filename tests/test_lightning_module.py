@@ -7,8 +7,7 @@ import lightning.pytorch.callbacks as lp_callbacks
 import pytest
 import torch
 
-from tests.conftest import NUM_ITEMS
-from xfmr_rec.index import LanceIndexConfig
+from tests.conftest import NUM_ITEMS, make_lightning_config
 from xfmr_rec.losses import LOSS_CLASSES
 from xfmr_rec.models import RecommenderModel
 from xfmr_rec.settings import settings
@@ -30,18 +29,8 @@ def module(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> RecommenderLightningModule:
     """Module with indexes built in a tmp dir instead of the repo's ``lance_db``."""
-    lance_path = str(tmp_path_factory.mktemp("lance_db"))
-    config = LightningConfig(
-        **model_config.model_dump(),
-        items_config=LanceIndexConfig(
-            lancedb_path=lance_path,
-            table_name=settings.items_table_name,
-            embedding_col="embedding",
-        ),
-        users_config=LanceIndexConfig(
-            lancedb_path=lance_path, table_name=settings.users_table_name
-        ),
-        top_k=TOP_K,
+    config = make_lightning_config(
+        model_config, tmp_path_factory.mktemp("lance_db"), TOP_K
     )
     lit = RecommenderLightningModule(config)
     lit.items_dataset = datamodule.items_dataset
@@ -191,19 +180,7 @@ def test_fit_one_batch(
     model_config: ModelConfig, datamodule: SeqDataModule, tmp_path: pathlib.Path
 ) -> None:
     lit = RecommenderLightningModule(
-        LightningConfig(
-            **model_config.model_dump(),
-            items_config=LanceIndexConfig(
-                lancedb_path=str(tmp_path / "lance"),
-                table_name=settings.items_table_name,
-                embedding_col="embedding",
-            ),
-            users_config=LanceIndexConfig(
-                lancedb_path=str(tmp_path / "lance"),
-                table_name=settings.users_table_name,
-            ),
-            top_k=TOP_K,
-        )
+        make_lightning_config(model_config, tmp_path / "lance", TOP_K)
     )
     probe = ModeProbe()
     trainer = lp.Trainer(
