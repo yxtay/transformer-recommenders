@@ -36,7 +36,7 @@ def data_dir(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
 def fitted(
     data_dir: pathlib.Path,
     model_config: ModelConfig,
-    offline_datasets: None,  # noqa: ARG001
+    offline_datasets: None,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> lp_cli.LightningCLI:
     args = {
