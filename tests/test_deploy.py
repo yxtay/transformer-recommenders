@@ -85,20 +85,23 @@ def test_save_model_and_serve(
     )
 
 
-@pytest.mark.xfail(
-    raises=SystemExit,
-    strict=True,
-    reason=(
-        "Lightning's ckpt_path handling feeds the flat hparams saved by "
-        "save_hyperparameters(config.model_dump()) to the parser as model.* options, "
-        "which only accepts model.config"
-    ),
-)
-def test_prepare_trainer_from_checkpoint(fitted: lp_cli.LightningCLI) -> None:
+# deploy restores the checkpoint into a temp dirpath on purpose
+@pytest.mark.filterwarnings("ignore:The dirpath has changed from:UserWarning")
+@pytest.mark.parametrize("stage", ["validate", "test", "predict"])
+def test_prepare_trainer_from_checkpoint(
+    fitted: lp_cli.LightningCLI, stage: str
+) -> None:
     ckpt_path = fitted.trainer.checkpoint_callback.best_model_path
     assert ckpt_path
-    trainer = LightningCLI().prepare_trainer(ckpt_path=ckpt_path)
-    assert trainer.model is not None
+    trainer = LightningCLI().prepare_trainer(ckpt_path=ckpt_path, stage=stage)
+    assert trainer.state.finished
+    # every stage must have indexed the data, even when it yields no metrics
+    assert trainer.lightning_module.items_index.table is not None
+    if stage != "predict":
+        assert (
+            f"{'val' if stage == 'validate' else stage}/retrieval_normalized_dcg"
+            in (trainer.callback_metrics)
+        )
 
 
 def test_load_from_cli_checkpoint(fitted: lp_cli.LightningCLI) -> None:

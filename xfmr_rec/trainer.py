@@ -305,14 +305,22 @@ class RecommenderLightningModule(lp.LightningModule):
             exclude_ids=row["history"]["item_id"].tolist(),
         )
 
-    def on_validation_start(self) -> None:
-        """Hook executed at the start of validation to index data.
-
-        Ensures both items and users Lance indexes are populated with the
-        current embeddings before validation or prediction runs.
-        """
+    def index_data(self) -> None:
+        """Populate the items and users Lance indexes from the datamodule."""
         self.items_index.index_data(self.trainer.datamodule.items_dataset.data.table)
         self.users_index.index_data(self.trainer.datamodule.users_dataset.data.table)
+
+    def on_validation_start(self) -> None:
+        """Index data so that validation can search the items index."""
+        self.index_data()
+
+    def on_test_start(self) -> None:
+        """Index data so that testing can search the items index."""
+        self.index_data()
+
+    def on_predict_start(self) -> None:
+        """Index data so that prediction can search the items index."""
+        self.index_data()
 
     def configure_optimizers(self) -> torch.optim.Optimizer:
         return torch.optim.AdamW(
@@ -480,12 +488,14 @@ class LightningCLI:
                 "enable_checkpointing": False,
                 "default_root_dir": tmp,
             }
-            args = {
-                "trainer": trainer_args,
-                "ckpt_path": ckpt_path,
-                **self.load_args(ckpt_path),
-            }
-            return self.main({stage: args}).trainer
+            args = {"trainer": trainer_args, **self.load_args(ckpt_path)}
+            # ckpt_path goes to the stage, not the CLI args: the CLI would parse the
+            # flat hparams saved in the checkpoint as model.* options and reject them
+            cli = self.main(args, run=False)
+            getattr(cli.trainer, stage)(
+                cli.model, datamodule=cli.datamodule, ckpt_path=ckpt_path
+            )
+            return cli.trainer
 
     def save_model(self, trainer: lp.Trainer) -> None:
         """Save the Lightning module and its artifacts into the BentoML store."""
