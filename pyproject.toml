@@ -109,10 +109,10 @@ ignore = [
   "D",       # pydocstyle
   "E501",    # line-too-long
   "S101",    # assert
-  "CPY001",  # missing-copyright-notice
   "S311",    # suspicious-non-cryptographic-random-usage
   "T201",    # print
   "COM812",  # missing-trailing-comma, conflicts with ruff formatter
+  "CPY001",  # missing-copyright-notice
   "ERA001",  # commented-out-code
   "ISC001",  # single-line-implicit-string-concatenation, conflicts with ruff formatter
   "PLC0415", # import-outside-top-level
@@ -120,8 +120,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
-  "ANN401",  # any-type
   "ARG",     # unused-arguments (fixtures, hook signatures)
+  "ANN401",  # any-type
   "PLR2004", # magic-value-comparison
 ]
 
