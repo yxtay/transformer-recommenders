@@ -157,8 +157,6 @@ class Model:
     @torch.inference_mode()
     def embed(self, queries: list[Query]) -> list[Query]:
         """Embed a batch of queries using the SentenceTransformer."""
-        # not self.max_seq_length(): calling a @bentoml.api method from another API
-        # hangs once served over HTTP, while in-process tests and TestClient pass
         inputs_embeds = pad_input_embeds(
             queries, self.model.max_seq_length, self.embed_dim
         ).to(self.model.device)

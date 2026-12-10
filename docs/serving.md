@@ -64,8 +64,3 @@ uv run bentoml serve xfmr_rec.service:Service
 curl -X POST localhost:3000/recommend_with_item_id \
   -H 'content-type: application/json' -d '{"item_id": "1", "limit": 5}'
 ```
-
-Do not call one `@bentoml.api` method from another inside the same service, for example
-`self.max_seq_length()` from `Model.embed`. It works in-process and through `call_api`, but over HTTP the
-request never completes and the caller gets "Not able to process the request in 60.0 seconds".
-Call the underlying attribute instead (`self.model.max_seq_length`).
