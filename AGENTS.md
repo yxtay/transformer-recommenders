@@ -31,8 +31,8 @@ uv run ml_1m
 ## Architecture
 
 See `README.md` for the architecture, component list and flow diagrams.
-See `docs/` for configuration, evaluation and serving. Keep its "How It Works" diagrams
-in sync when changing `datamodule.py`, `models.py`, `trainer.py`, `deploy.py` or `service.py`.
+See `docs/` for configuration, evaluation and serving.
+Keep the README "How It Works" diagrams in sync when changing `datamodule.py`, `models.py`, `trainer.py`, `deploy.py` or `service.py`.
 
 ## Toolchain
 
