@@ -25,6 +25,101 @@ on MovieLens data, with scalable data access and experiment tracking.
 - **Experiment Logs:**
   - `lightning_logs/`, `mlruns.db`: Model checkpoints and experiment tracking (MLflow)
 
+## How It Works
+
+### End-to-end pipeline
+
+```mermaid
+flowchart LR
+    subgraph prep["1. Data prep (uv run ml_1m)"]
+        ML["MovieLens 1M zip"] --> PQ["items / users / events<br/>Parquet, per-user time split<br/>is_train / is_val / is_test / is_predict"]
+    end
+
+    subgraph train["2. Training (uv run train fit)"]
+        PQ --> DM["SeqDataModule"]
+        DM --> CKPT["Lightning checkpoint<br/>best val NDCG"]
+    end
+
+    subgraph deploy["3. Deploy (uv run deploy)"]
+        CKPT --> VAL["validate from checkpoint<br/>builds LanceDB index"]
+        VAL --> BENTO["BentoML model store<br/>transformer/ + lance_db/"]
+        BENTO --> SMOKE["smoke test"]
+    end
+
+    subgraph serve["4. Serve"]
+        BENTO --> SVC["BentoML Service"]
+        SVC --> API["recommend_with_item_id<br/>recommend_with_user_id<br/>recommend_with_query"]
+    end
+```
+
+### Model and training step
+
+Item text is embedded once by a frozen pre-trained sentence-transformer. A small
+transformer, trained from scratch, reads a user's sequence of item embeddings and
+learns to predict the items they interact with next.
+
+```mermaid
+flowchart TD
+    TXT["Item text (title, genres)"] --> ST["Frozen sentence-transformer<br/>all-MiniLM-L6-v2"]
+    ST --> EMB["Frozen item embeddings<br/>row 0 = zero vector for padding"]
+
+    HIST["history_item_idx"] --> EMB
+    EMB --> BERT["Decoder-only BERT, causal<br/>initialised from scratch<br/>fed via inputs_embeds"]
+    BERT --> Q["query_embed<br/>one per history position"]
+
+    POS["pos_item_idx<br/>sampled from later positive events"] --> EMB
+    NEG["neg_item_idx<br/>random items outside history"] --> EMB
+    EMB --> C["candidate_embed<br/>1 positive + in-batch negatives"]
+
+    Q --> LOSS["Loss on query vs candidates<br/>train_loss, default InfoNCELoss"]
+    C --> LOSS
+    LOSS --> OPT["AdamW update<br/>transformer weights only"]
+```
+
+All losses in `losses.py` are computed and logged each step. Only `train_loss`
+is back-propagated.
+
+### Validation and retrieval
+
+The same path is used for validation, test and prediction, and again by the
+service.
+
+```mermaid
+flowchart LR
+    H["User history item ids"] --> E["Look up item embeddings"]
+    E --> T["Transformer<br/>+ pooling (mean by default)"]
+    T --> V["Sequence embedding"]
+    V --> S["LanceDB IVF-RQ cosine search<br/>history items excluded"]
+    S --> R["Top-k items<br/>score = 1 - distance"]
+    R --> M["Retrieval metrics vs held-out items<br/>monitor val/retrieval_normalized_dcg"]
+    M --> CB["ModelCheckpoint + EarlyStopping"]
+```
+
+### Serving request flow
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Service
+    participant U as UserIndex
+    participant I as ItemIndex
+    participant M as Model
+
+    C->>S: recommend_with_user_id(user_id)
+    S->>U: get_id(user_id)
+    U-->>S: history + target item ids
+    S->>I: get_ids(item_ids)
+    I-->>S: item embeddings
+    S->>M: embed(query)
+    M-->>S: sequence embedding
+    S->>I: search(embedding, exclude_ids)
+    I-->>S: ItemCandidate list
+    S-->>C: top-k items with scores
+```
+
+`recommend_with_item_id` skips the user lookup and uses the single item as the
+sequence. `recommend_with_query` accepts item ids or precomputed item embeddings directly.
+
 ## Installation
 
 Requirements
