@@ -15,26 +15,22 @@ under the `xfmr_rec` model, and smoke-tests the service. The services resolve `x
 
 ## Services
 
-| Service | Role |
-| :- | :- |
-| `Service` | Public API. Looks up items and users, builds the query, calls the others |
-| `Model` | Loads the transformer. `embed` turns a batch of item-embedding sequences into sequence embeddings |
-| `ItemIndex` | LanceDB `items` table: `search`, `get_id`, `get_ids` |
-| `UserIndex` | LanceDB `users` table: `get_id` |
+- `Service`: Public API. Looks up items and users, builds the query, calls the others
+- `Model`: Loads the transformer. `embed` turns a batch of item-embedding sequences into sequence embeddings
+- `ItemIndex`: LanceDB `items` table: `search`, `get_id`, `get_ids`
+- `UserIndex`: LanceDB `users` table: `get_id`
 
 ## Endpoints
 
 All endpoints are `POST` with a JSON body. `limit` defaults to `top_k` (20).
 
-| Endpoint | Body | Returns |
-| :- | :- | :- |
-| `recommend_with_item_id` | `{"item_id": "1", "limit": 5, "exclude_ids": []}` | List of candidates |
-| `recommend_with_user_id` | `{"user_id": "1", "limit": 5, "exclude_ids": []}` | List of candidates |
-| `recommend_with_query` | `{"query": {"item_ids": ["1", "2"], "limit": 5}}` | List of candidates |
-| `item_id` | `{"item_id": "1"}` | Item text and embedding |
-| `user_id` | `{"user_id": "1"}` | User text, history and target |
-| `embed_query` | `{"query": {...}}` | Query with its embedding filled in |
-| `model_version`, `model_name` | none | Plain-text version or name of the stored model |
+- `recommend_with_item_id`: body `{"item_id": "1", "limit": 5, "exclude_ids": []}`; returns list of candidates
+- `recommend_with_user_id`: body `{"user_id": "1", "limit": 5, "exclude_ids": []}`; returns list of candidates
+- `recommend_with_query`: body `{"query": {"item_ids": ["1", "2"], "limit": 5}}`; returns list of candidates
+- `item_id`: body `{"item_id": "1"}`; returns item text and embedding
+- `user_id`: body `{"user_id": "1"}`; returns user text, history and target
+- `embed_query`: body `{"query": {...}}`; returns query with its embedding filled in
+- `model_version`, `model_name`: body none; returns plain-text version or name of the stored model
 
 `exclude_ids` is optional. Items in the query are always excluded from the results.
 
