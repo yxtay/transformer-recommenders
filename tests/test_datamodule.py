@@ -51,6 +51,9 @@ def test_seq_dataset_getitem(datamodule: SeqDataModule) -> None:
         n = len(ex["history_item_idx"])
         assert n > 0
         assert len(ex["pos_item_idx"]) == len(ex["neg_item_idx"]) == n
+        # ratings are aligned with history items and are real ratings (1-5)
+        assert len(ex["history_type_idx"]) == n
+        assert ((ex["history_type_idx"] >= 1) & (ex["history_type_idx"] <= 5)).all()
         assert len(ex["history_item_text"]) == n
         assert len(ex["pos_item_text"]) == n
         assert len(ex["neg_item_text"]) == n
@@ -115,7 +118,7 @@ def test_collate_pads_to_longest(datamodule: SeqDataModule) -> None:
     assert len(set(lengths)) > 1  # users have different history lengths
 
     batch = train.collate(examples)
-    for key in ("history_item_idx", "pos_item_idx", "neg_item_idx"):
+    for key in ("history_item_idx", "history_type_idx", "pos_item_idx", "neg_item_idx"):
         assert batch[key].shape == (3, max(lengths))
         assert batch[key].dtype == examples[0][key].dtype
     for i, n in enumerate(lengths):
@@ -124,6 +127,11 @@ def test_collate_pads_to_longest(datamodule: SeqDataModule) -> None:
         )
         # padding is idx 0
         assert (batch["history_item_idx"][i, n:] == 0).all()
+        # rating 0 is the padding token type
+        assert torch.equal(
+            batch["history_type_idx"][i, :n], examples[i]["history_type_idx"]
+        )
+        assert (batch["history_type_idx"][i, n:] == 0).all()
     # text fields stay as per-example lists
     assert batch["history_item_text"] == [ex["history_item_text"] for ex in examples]
 

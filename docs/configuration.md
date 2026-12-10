@@ -14,6 +14,7 @@ They set defaults that the config classes pick up when the process starts.
 - `XFMR_REC_METRIC_NAME` (default `val/retrieval_normalized_dcg`): Metric monitored for checkpointing and early stopping
 - `XFMR_REC_METRIC_MODE` (default `max`): `max` or `min` for the monitored metric
 - `XFMR_REC_TOP_K` (default `20`): Default number of recommendations and the metrics cutoff
+- `XFMR_REC_DEFAULT_TYPE_ID` (default `5`): Token type (rating) for items without one, such as in `recommend_with_item_id`
 - `XFMR_REC_LANCE_DB_PATH` (default `lance_db`): LanceDB directory
 - `XFMR_REC_ITEMS_TABLE_NAME` / `XFMR_REC_USERS_TABLE_NAME` (default `items` / `users`): LanceDB table names
 - `XFMR_REC_TRANSFORMER_PATH` (default `transformer`): Sub-directory of the saved model that holds the transformer
@@ -50,6 +51,7 @@ Save a config to a file with `--print_config > my.yaml`, then reuse it with `uv 
 - `num_attention_heads` (default `12`)
 - `intermediate_size` (default `48`): Feed-forward size
 - `max_seq_length` (default `32`): History length the model sees
+- `type_vocab_size` (default `6`): Token types for ratings; 0 is padding and 1-5 are the MovieLens ratings
 - `dropout_prob` (default `0.1`): Hidden and attention dropout
 - `is_decoder` (default `true`): Causal attention, so each position only sees earlier items
 - `pooling_mode` (default `mean`): `mean`, `max`, `cls` or `lasttoken`; builds the sequence embedding used for retrieval

@@ -35,6 +35,8 @@ class ModelConfig(pydantic.BaseModel):
         num_attention_heads (int | None): Number of attention heads.
         intermediate_size (int | None): Intermediate (FFN) size.
         max_seq_length (int | None): Maximum sequence length.
+        type_vocab_size (int): Token type vocabulary, used for ratings.
+            Type 0 is padding and types 1-5 are the ratings.
         dropout_prob (float): Dropout probability for hidden states and
             attention probabilities.
         is_decoder (bool): Whether to build the model as a decoder.
@@ -49,6 +51,7 @@ class ModelConfig(pydantic.BaseModel):
     num_attention_heads: int | None = 12
     intermediate_size: int | None = 48
     max_seq_length: int | None = 32
+    type_vocab_size: int = 6
     dropout_prob: float = 0.1
     is_decoder: bool = True
 
@@ -106,6 +109,7 @@ def init_bert(config: ModelConfig) -> BertModel:
         num_attention_heads=config.num_attention_heads,
         intermediate_size=config.intermediate_size,
         max_position_embeddings=config.max_seq_length,
+        type_vocab_size=config.type_vocab_size,
         hidden_dropout_prob=config.dropout_prob,
         attention_probs_dropout_prob=config.dropout_prob,
         is_decoder=config.is_decoder,
@@ -328,6 +332,7 @@ class RecommenderModel(torch.nn.Module):
         item_idx: torch.Tensor | None = None,
         *,
         item_embeds: torch.Tensor | None = None,
+        token_type_ids: torch.Tensor | None = None,
     ) -> dict[str, torch.Tensor]:
         """Forward pass that accepts either item indices or item embeddings.
 
@@ -341,6 +346,9 @@ class RecommenderModel(torch.nn.Module):
                 shape (batch_size, seq_len).
             item_embeds (torch.Tensor | None): Precomputed item embeddings
                 with shape (batch_size, seq_len, hidden_size).
+            token_type_ids (torch.Tensor | None): Token types (ratings) aligned with the
+                items, shape (batch_size, seq_len), 0 for padding. Defaults
+                to ``settings.default_type_id`` for every non-padding position.
 
         Returns:
             dict[str, torch.Tensor]: Dictionary output from the underlying
@@ -361,33 +369,58 @@ class RecommenderModel(torch.nn.Module):
             raise ValueError(msg)
 
         attention_mask = (input_embeds != 0).any(-1).long()
-        features = {"inputs_embeds": input_embeds, "attention_mask": attention_mask}
+        if token_type_ids is None:
+            token_type_ids = attention_mask * settings.default_type_id
+        else:
+            token_type_ids = token_type_ids[:, -self.max_seq_length :].to(self.device)
+        features = {
+            "inputs_embeds": input_embeds,
+            "attention_mask": attention_mask,
+            "token_type_ids": token_type_ids,
+        }
         return self.model(features)
 
-    def encode(self, item_ids: list[str]) -> torch.Tensor:
+    def encode(
+        self, item_ids: list[str], type_idx: list[int] | None = None
+    ) -> torch.Tensor:
         """Encode a list of item IDs into their pooled sequence embedding.
 
         Item IDs not present in the configured ``id2idx`` mapping are
-        silently dropped. The returned vector corresponds to the pooled
-        sentence embedding for the sequence of provided item IDs.
+        silently dropped, together with their ``type_idx``. The returned vector
+        corresponds to the pooled sentence embedding for the sequence of
+        provided item IDs.
 
         Args:
             item_ids (list[str]): List of item identifier strings.
+            type_idx (list[int] | None): Token types (ratings) aligned with
+                ``item_ids``.
+                Defaults to ``settings.default_type_id`` for every item.
 
         Returns:
             torch.Tensor: 1D tensor with the pooled embedding for the
                 provided item IDs.
         """
         assert self.id2idx is not None
-        item_ids = [item_id for item_id in item_ids if item_id in self.id2idx.index]
+        if type_idx is not None and len(type_idx) != len(item_ids):
+            msg = "`type_idx` must be aligned with `item_ids`"
+            raise ValueError(msg)
+        known = [item_id in self.id2idx.index for item_id in item_ids]
+        item_ids = [item_id for item_id, k in zip(item_ids, known, strict=True) if k]
         item_idx = torch.as_tensor(
             self.id2idx[item_ids].to_numpy(copy=True), device=self.device
         )
-        return self(item_idx[None, :])["sentence_embedding"][0]
+        token_type_ids = None
+        if type_idx is not None:
+            type_idx = [t for t, k in zip(type_idx, known, strict=True) if k]
+            token_type_ids = torch.as_tensor(type_idx, device=self.device)[None, :]
+        return self(item_idx[None, :], token_type_ids=token_type_ids)[
+            "sentence_embedding"
+        ][0]
 
     def compute_embeds(
         self,
         history_item_idx: torch.Tensor,
+        history_type_idx: torch.Tensor,
         pos_item_idx: torch.Tensor,
         neg_item_idx: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
@@ -396,6 +429,8 @@ class RecommenderModel(torch.nn.Module):
         Args:
             history_item_idx (torch.Tensor): Tensor of history item
                 indices with shape (batch_size, seq_len).
+            history_type_idx (torch.Tensor): Tensor of history token types (ratings),
+                used as token types, aligned with ``history_item_idx``.
             pos_item_idx (torch.Tensor): Tensor of positive item indices
                 aligned with the history positions.
             neg_item_idx (torch.Tensor): Tensor of negative item indices
@@ -408,7 +443,7 @@ class RecommenderModel(torch.nn.Module):
                 - ``attention_mask``: boolean mask of valid token positions
         """
         assert self.embeddings is not None
-        output = self(history_item_idx)
+        output = self(history_item_idx, token_type_ids=history_type_idx)
         attention_mask = output["attention_mask"].bool()
         # shape: (batch_size, seq_len)
         query_embed = output["token_embeddings"][attention_mask]
