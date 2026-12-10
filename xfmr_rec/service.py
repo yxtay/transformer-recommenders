@@ -6,7 +6,7 @@ import bentoml
 import numpy as np
 import pydantic
 import torch
-from bentoml.exceptions import NotFound
+from bentoml.exceptions import BadInput, NotFound
 from bentoml.validators import DType
 from loguru import logger
 from sentence_transformers import SentenceTransformer
@@ -18,6 +18,8 @@ from xfmr_rec.settings import settings
 NumpyArrayType = Annotated[
     np.ndarray[tuple[int], np.dtype[np.float32]], DType("float32")
 ]
+# bounded because ratings index the token type embeddings
+Rating = Annotated[int, pydantic.Field(ge=1, le=5)]
 MODEL_NAME = "xfmr_rec"
 
 
@@ -29,6 +31,7 @@ def prefix_row(row: dict[str, Any], prefix: str) -> dict[str, Any]:
 class Activity(pydantic.BaseModel):
     item_id: list[str]
     item_text: list[str]
+    event_value: list[Rating]
 
 
 class Query(bentoml.IODescriptor):
@@ -38,6 +41,8 @@ class Query(bentoml.IODescriptor):
         embedding: The computed embedding for the query.
         item_ids: List of item ids to base recommendations on.
         item_texts: List of item texts to base recommendations on.
+        item_ratings: Ratings aligned with ``item_ids`` (or the rows of
+            ``input_embeds``); defaults to ``settings.default_rating`` when omitted.
         input_embeds: Precomputed item embeddings.
         exclude_ids: List of item ids to exclude from results.
         limit: Maximum number of results to return.
@@ -46,6 +51,7 @@ class Query(bentoml.IODescriptor):
     embedding: NumpyArrayType | None = None
     item_ids: list[str] | None = None
     item_texts: list[str] | None = None
+    item_ratings: list[Rating] | None = None
     input_embeds: NumpyArrayType | None = None
     exclude_ids: list[str] | None = None
     limit: int = settings.top_k
@@ -85,13 +91,52 @@ def pad_input_embeds(
     )
 
 
+def pad_token_type_ids(queries: list[Query], max_seq_length: int) -> torch.Tensor:
+    """Right-pad each query's ratings (last ``max_seq_length``) into a batch of token types.
+
+    Mirrors :func:`pad_input_embeds`, so both have the same shape. Queries
+    without ratings get ``settings.default_rating`` for every embedding row.
+    """
+    token_types = []
+    for query in queries:
+        if query.input_embeds is None:
+            token_types.append(torch.full((1,), settings.default_rating))
+        elif query.item_ratings is None:
+            num_rows = min(len(query.input_embeds), max_seq_length)
+            token_types.append(torch.full((num_rows,), settings.default_rating))
+        elif len(query.item_ratings) != len(query.input_embeds):
+            msg = "`item_ratings` must be aligned with `input_embeds`"
+            raise BadInput(msg)
+        else:
+            token_types.append(torch.as_tensor(query.item_ratings[-max_seq_length:]))
+    return pad_sequence(token_types, batch_first=True)
+
+
 def select_item_embeds(
-    item_ids: list[str], items: dict[str, ItemQuery], max_seq_length: int
-) -> tuple[list[str], np.ndarray | None]:
-    """Keep known ids, truncate to the last ``max_seq_length`` and stack their embeddings."""
-    item_ids = [item_id for item_id in item_ids if item_id in items][-max_seq_length:]
+    item_ids: list[str],
+    items: dict[str, ItemQuery],
+    max_seq_length: int,
+    ratings: list[int] | None = None,
+) -> tuple[list[str], list[int], np.ndarray | None]:
+    """Keep known ids, truncate to the last ``max_seq_length`` and stack their embeddings.
+
+    Ratings are filtered and truncated in step with the ids; missing ratings
+    default to ``settings.default_rating``.
+    """
+    if ratings is None:
+        ratings = [settings.default_rating] * len(item_ids)
+    selected = [
+        (item_id, rating)
+        for item_id, rating in zip(item_ids, ratings, strict=True)
+        if item_id in items
+    ][-max_seq_length:]
+    item_ids = [item_id for item_id, _ in selected]
     embeddings = [items[item_id].embedding for item_id in item_ids]
-    return item_ids, np.stack(embeddings) if embeddings else None
+    return (
+        item_ids,
+        [rating for _, rating in selected],
+        np.stack(embeddings) if embeddings else None,
+    )
 
 
 def build_user_query(
@@ -100,12 +145,18 @@ def build_user_query(
     """Build a recommendation query from a user's history followed by target items."""
     item_ids: list[str] = []
     item_texts: list[str] = []
+    item_ratings: list[int] = []
     for activity in (user.history, user.target):
         if activity:
             item_ids += activity.item_id
             item_texts += activity.item_text
+            item_ratings += activity.event_value
     return Query(
-        item_ids=item_ids, item_texts=item_texts, exclude_ids=exclude_ids, limit=limit
+        item_ids=item_ids,
+        item_texts=item_texts,
+        item_ratings=item_ratings,
+        exclude_ids=exclude_ids,
+        limit=limit,
     )
 
 
@@ -162,8 +213,16 @@ class Model:
         ).to(self.model.device)
 
         attention_mask = (inputs_embeds != 0).any(-1)
+        token_type_ids = (
+            pad_token_type_ids(queries, self.model.max_seq_length).to(self.model.device)
+            * attention_mask
+        )
         embeddings = self.model(
-            {"inputs_embeds": inputs_embeds, "attention_mask": attention_mask}
+            {
+                "inputs_embeds": inputs_embeds,
+                "attention_mask": attention_mask,
+                "token_type_ids": token_type_ids,
+            }
         )["sentence_embedding"].numpy(force=True)
 
         for query, embedding in zip(queries, embeddings, strict=True):
@@ -265,12 +324,20 @@ class Service:
             return query
         if query.input_embeds is not None:
             return query
+        if query.item_ratings is not None and len(query.item_ratings) != len(
+            query.item_ids
+        ):
+            msg = "`item_ratings` must be aligned with `item_ids`"
+            raise BadInput(msg)
 
         items: dict[str, ItemQuery] = await self.item_index.to_async.get_ids(
             query.item_ids
         )
-        query.item_ids, query.input_embeds = select_item_embeds(
-            query.item_ids, items, await self.model.to_async.max_seq_length()
+        query.item_ids, query.item_ratings, query.input_embeds = select_item_embeds(
+            query.item_ids,
+            items,
+            await self.model.to_async.max_seq_length(),
+            query.item_ratings,
         )
         return query
 

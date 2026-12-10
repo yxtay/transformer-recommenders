@@ -38,7 +38,10 @@ With the defaults (`ModelConfig`):
 - About 0.64 million parameters, all in the BERT. The item table is frozen and not counted.
 
 Because the BERT is fed `inputs_embeds`, its word-embedding table is never used (`vocab_size` is 1). Learned
-position embeddings (up to `max_seq_length`) and token-type embeddings are used.
+position embeddings (up to `max_seq_length`) and token-type embeddings are used. The token type is the user's
+rating of the item (1-5), so a 1-star and a 5-star watch of the same item look different to the model. Type 0 is
+padding, so `type_vocab_size` is 6. Items without a rating (for example `recommend_with_item_id`) default to
+`default_rating` (5).
 
 ## Forward pass
 
@@ -49,16 +52,19 @@ flowchart LR
     TRUNC --> MASK["attention_mask = embedding is non-zero"]
     TRUNC --> BERT["BERT decoder<br/>causal attention"]
     MASK --> BERT
+    RATE["rating (B, L)<br/>0 = padding"] -->|token_type_ids| BERT
     BERT --> TOK["token_embeddings<br/>(B, L, D)"]
     TOK --> POOL["Pooling + optional Normalize"]
     POOL --> SENT["sentence_embedding<br/>(B, D)"]
 ```
 
-`RecommenderModel.forward` takes either `item_idx` or precomputed `item_embeds`. Padding rows are zero vectors,
+`RecommenderModel.forward` takes either `item_idx` or precomputed `item_embeds`, plus optional `token_type_ids`
+(ratings, defaulting to `default_rating` for every non-padding position). Padding rows are zero vectors,
 so the attention mask is derived from the embeddings themselves and no separate mask has to be passed around.
 
 Training uses `token_embeddings`, one vector per position. Retrieval uses `sentence_embedding`, the pooled
-vector for the whole history. `encode(item_ids)` produces it for a list of item ids and drops unknown ids.
+vector for the whole history. `encode(item_ids, ratings)` produces it for a list of item ids and optional aligned ratings, and drops unknown
+ids together with their ratings.
 
 ## Building a training example
 

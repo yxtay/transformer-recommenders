@@ -32,6 +32,7 @@ NumpyStrArray = np.typing.NDArray[np.str_]
 
 class SeqExample(TypedDict):
     history_item_idx: torch.Tensor
+    history_rating: torch.Tensor
     pos_item_idx: torch.Tensor
     neg_item_idx: torch.Tensor
     history_item_text: list[str]
@@ -41,6 +42,7 @@ class SeqExample(TypedDict):
 
 class SeqBatch(TypedDict):
     history_item_idx: torch.Tensor
+    history_rating: torch.Tensor
     pos_item_idx: torch.Tensor
     neg_item_idx: torch.Tensor
     history_item_text: list[list[str]]
@@ -95,22 +97,25 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         returns numpy arrays for indices and labels.
 
         Args:
-            example: A mapping containing ``history.item_id`` and ``history.label``.
+            example: A mapping containing ``history.item_id``,
+                ``history.event_value`` and ``history.label``.
 
         Returns:
-            A dict with keys ``history_item_idx`` and ``history_label`` containing
-            numpy arrays.
+            A dict with keys ``history_item_idx``, ``history_rating`` and
+            ``history_label`` containing numpy arrays.
         """
         item_ids = example["history.item_id"]
         labels = example["history.label"]
         mask = [item_id in self.id2idx.index for item_id in item_ids]
         item_idx = self.id2idx[item_ids[mask]].to_numpy()
+        ratings = example["history.event_value"][mask]
         labels = labels[mask]
         # trim away events after the last positive label
         # for history with no positive, empty array is returned and filtered away later
         max_idx = np.flatnonzero(labels).max(initial=-1) + 1
         return {
             "history_item_idx": item_idx[:max_idx],
+            "history_rating": ratings[:max_idx],
             "history_label": labels[:max_idx],
         }
 
@@ -149,7 +154,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         """
         return (
             events_dataset.flatten()
-            .select_columns(["history.item_id", "history.label"])
+            .select_columns(["history.item_id", "history.event_value", "history.label"])
             .with_format("numpy")
             .map(self.map_id2idx)
             .filter(lambda row: len(row["history_item_idx"]) > 0)
@@ -260,6 +265,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         row: dict[str, np.ndarray] = self.events_dataset[idx]
         history_item_idx = row["history_item_idx"]
         history_label = row["history_label"]
+        history_rating = row["history_rating"]
 
         sampled_indices = self.sample_sequence(history_item_idx)
         pos_item_idx = self.sample_positives(
@@ -273,6 +279,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         )
         return {
             "history_item_idx": torch.as_tensor(history_item_idx[sampled_indices]),
+            "history_rating": torch.as_tensor(history_rating[sampled_indices]),
             "pos_item_idx": torch.as_tensor(pos_item_idx),
             "neg_item_idx": torch.as_tensor(neg_item_idx),
             "history_item_text": self.item_texts[

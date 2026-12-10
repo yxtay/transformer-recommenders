@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     metric_name: str = "val/retrieval_normalized_dcg"
     metric_mode: str = "max"
     top_k: int = 20
+    # token type (rating) for items without one; token type 0 is padding
+    default_rating: int = 5
 
     # serving
     lance_db_path: str = "lance_db"

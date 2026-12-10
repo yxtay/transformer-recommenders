@@ -16,6 +16,7 @@ from xfmr_rec.models import (
     init_bert,
     init_sent_transformer,
 )
+from xfmr_rec.settings import settings
 
 if TYPE_CHECKING:
     import pathlib
@@ -51,6 +52,7 @@ def test_init_bert(model_config: ModelConfig) -> None:
     assert bert.config.num_hidden_layers == 1
     assert bert.config.max_position_embeddings == model_config.max_seq_length
     assert bert.config.is_decoder
+    assert bert.config.type_vocab_size == model_config.type_vocab_size == 6
     assert bert.pooler is None
     assert bert.config.hidden_dropout_prob == model_config.dropout_prob
     assert bert.config.attention_probs_dropout_prob == model_config.dropout_prob
@@ -131,12 +133,58 @@ def test_encode_drops_unknown_ids(model: RecommenderModel) -> None:
     torch.testing.assert_close(full, with_unknown)
 
 
+def test_forward_token_type_ids(model: RecommenderModel) -> None:
+    item_idx = torch.tensor([[1, 2, 3]])
+    with torch.no_grad():
+        default = model(item_idx)["sentence_embedding"]
+        explicit = model(
+            item_idx, token_type_ids=torch.full((1, 3), settings.default_rating)
+        )["sentence_embedding"]
+        other = model(item_idx, token_type_ids=torch.tensor([[1, 2, 3]]))[
+            "sentence_embedding"
+        ]
+    torch.testing.assert_close(default, explicit)
+    assert not torch.allclose(default, other)
+
+
+def test_forward_truncates_token_type_ids(model: RecommenderModel) -> None:
+    long_idx = torch.tensor([[1, 2, 3, 4, 5] * 8])  # 40 > max_seq_length 32
+    ratings = torch.tensor([[1, 2, 3, 4, 5] * 8])
+    with torch.no_grad():
+        out = model(long_idx, token_type_ids=ratings)
+        tail = model(long_idx[:, -32:], token_type_ids=ratings[:, -32:])
+    torch.testing.assert_close(out["sentence_embedding"], tail["sentence_embedding"])
+
+
+def test_encode_ratings(model: RecommenderModel) -> None:
+    with torch.no_grad():
+        default = model.encode(["m1", "m2"])
+        rated = model.encode(["m1", "m2"], [1, 2])
+        with_unknown = model.encode(["m1", "unknown", "m2"], [1, 4, 2])
+    assert not torch.allclose(default, rated)
+    # ratings of dropped unknown ids are dropped with them
+    torch.testing.assert_close(rated, with_unknown)
+    with pytest.raises(ValueError, match="aligned"):
+        model.encode(["m1", "m2"], [1])
+
+
+def test_compute_embeds_uses_history_rating(model: RecommenderModel) -> None:
+    history = torch.tensor([[1, 2, 3]])
+    pos = torch.tensor([[2, 3, 4]])
+    neg = torch.tensor([[4, 5, 1]])
+    with torch.no_grad():
+        low = model.compute_embeds(history, torch.tensor([[1, 1, 1]]), pos, neg)
+        high = model.compute_embeds(history, torch.tensor([[5, 5, 5]]), pos, neg)
+    assert not torch.allclose(low["query_embed"], high["query_embed"])
+
+
 def test_compute_embeds(model: RecommenderModel) -> None:
     history = torch.tensor([[1, 2, 0], [3, 4, 5]])
     pos = torch.tensor([[2, 3, 0], [4, 5, 1]])
     neg = torch.tensor([[5, 5, 0], [1, 2, 3]])
+    rating = torch.tensor([[5, 1, 0], [3, 4, 2]])
     with torch.no_grad():
-        out = model.compute_embeds(history, pos, neg)
+        out = model.compute_embeds(history, rating, pos, neg)
     assert out["attention_mask"].tolist() == [[True, True, False], [True] * 3]
     # 5 valid history positions, all with a non-padding positive
     assert out["positive_mask"].all()
@@ -153,8 +201,9 @@ def test_compute_embeds_drops_padding_positives(model: RecommenderModel) -> None
     history = torch.tensor([[1, 2, 3]])
     pos = torch.tensor([[2, 3, 0]])  # last positive is padding -> dropped
     neg = torch.tensor([[4, 5, 1]])
+    rating = torch.tensor([[5, 4, 3]])
     with torch.no_grad():
-        out = model.compute_embeds(history, pos, neg)
+        out = model.compute_embeds(history, rating, pos, neg)
     assert out["positive_mask"].tolist() == [True, True, False]
     assert out["query_embed"].shape[0] == 2
     assert out["candidate_embed"].shape[0] == 2
@@ -169,7 +218,7 @@ def test_normalized_query_embeds(
     rec_model.configure_embeddings(items_dataset)
     idx = torch.tensor([[1, 2, 3]])
     with torch.no_grad():
-        out = rec_model.compute_embeds(idx, idx, idx)
+        out = rec_model.compute_embeds(idx, idx, idx, idx)
     norms = out["query_embed"].norm(dim=-1)
     torch.testing.assert_close(norms, torch.ones_like(norms))
 
@@ -181,6 +230,7 @@ def test_save_load_roundtrip(model: RecommenderModel, tmp_path: pathlib.Path) ->
     assert loaded.config.num_attention_heads == model.config.num_attention_heads
     assert loaded.config.max_seq_length == model.config.max_seq_length
     assert loaded.config.pooling_mode == model.config.pooling_mode
+    assert loaded.config.type_vocab_size == model.config.type_vocab_size
 
     item_embeds = torch.randn(1, 3, EMBEDDING_DIM)
     loaded.eval()
@@ -188,7 +238,11 @@ def test_save_load_roundtrip(model: RecommenderModel, tmp_path: pathlib.Path) ->
         expected = model(item_embeds=item_embeds)["sentence_embedding"]
         # loaded model has no item embeddings configured, so call the encoder directly
         actual = loaded.model(
-            {"inputs_embeds": item_embeds, "attention_mask": torch.ones(1, 3).long()}
+            {
+                "inputs_embeds": item_embeds,
+                "attention_mask": torch.ones(1, 3).long(),
+                "token_type_ids": torch.full((1, 3), settings.default_rating),
+            }
         )["sentence_embedding"]
     torch.testing.assert_close(actual, expected)
 

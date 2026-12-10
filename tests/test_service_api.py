@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pyarrow as pa
 import pytest
-from bentoml.exceptions import NotFound
+from bentoml.exceptions import BadInput, NotFound
 
 from tests.conftest import EMBEDDING_DIM
 from xfmr_rec.index import LanceIndex, LanceIndexConfig
@@ -97,7 +97,7 @@ def item_index(tmp_path: pathlib.Path) -> Any:
 
 @pytest.fixture
 def user_index(tmp_path: pathlib.Path) -> Any:
-    activity = {"item_id": ["1", "2"], "item_text": ["a", "b"]}
+    activity = {"item_id": ["1", "2"], "item_text": ["a", "b"], "event_value": [4, 2]}
     data = pa.Table.from_pylist(
         [
             {"id": "7", "text": "user 7", "history": activity, "target": activity},
@@ -147,7 +147,9 @@ def test_user_index_get_id(user_index: Any) -> None:
     result = fn(UserIndex, "get_id")(user_index, "7")
     assert isinstance(result, UserQuery)
     assert result.user_id == "7"
-    assert result.history == Activity(item_id=["1", "2"], item_text=["a", "b"])
+    assert result.history == Activity(
+        item_id=["1", "2"], item_text=["a", "b"], event_value=[4, 2]
+    )
 
 
 def test_user_index_get_id_not_found(user_index: Any) -> None:
@@ -217,6 +219,30 @@ def test_process_query_builds_input_embeds() -> None:
     assert query.item_ids == ["2", "3"]
     assert query.input_embeds is not None
     assert query.input_embeds[:, 0].tolist() == [2.0, 3.0]
+    assert query.item_ratings == [settings.default_rating] * 2
+
+
+def test_process_query_aligns_ratings() -> None:
+    items = {"1": item("1", 1.0), "2": item("2", 2.0), "3": item("3", 3.0)}
+    service = make_service(
+        item_index=async_ns(get_ids=AsyncMock(return_value=items)),
+        model=async_ns(max_seq_length=AsyncMock(return_value=2)),
+    )
+    query = run(
+        service.process_query(
+            Query(item_ids=["1", "x", "2", "3"], item_ratings=[1, 2, 3, 4])
+        )
+    )
+    assert query.item_ids == ["2", "3"]
+    assert query.item_ratings == [3, 4]
+
+    with pytest.raises(BadInput, match="aligned"):
+        run(service.process_query(Query(item_ids=["1", "2"], item_ratings=[1])))
+
+
+def test_query_rejects_out_of_range_rating() -> None:
+    with pytest.raises(ValueError, match="less than or equal"):
+        Query(item_ids=["1"], item_ratings=[6])
 
 
 def test_process_query_noop_cases() -> None:
@@ -301,8 +327,8 @@ def test_recommend_with_item_id_builds_query() -> None:
 def test_recommend_with_user_id_builds_query() -> None:
     user = UserQuery(
         user_id="1",
-        history=Activity(item_id=["1"], item_text=["a"]),
-        target=Activity(item_id=["2"], item_text=["b"]),
+        history=Activity(item_id=["1"], item_text=["a"], event_value=[4]),
+        target=Activity(item_id=["2"], item_text=["b"], event_value=[2]),
     )
     service = make_service()
     service.user_id = AsyncMock(return_value=user)
@@ -310,6 +336,7 @@ def test_recommend_with_user_id_builds_query() -> None:
     run(service.recommend_with_user_id("1", limit=7))
     query = service.recommend_with_query.await_args.args[0]
     assert query.item_ids == ["1", "2"]
+    assert query.item_ratings == [4, 2]
     assert query.limit == 7
 
 
