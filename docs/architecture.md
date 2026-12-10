@@ -67,10 +67,10 @@ vector for the whole history. `encode(item_ids)` produces it for a list of item 
 1. **Trim.** Events after the user's last positive are dropped. Users with no positive are filtered out.
 2. **Chunk.** A history longer than `max_seq_length` becomes several rows, so long histories are seen more often.
 3. **Sample inputs.** Positions `0 .. n-2` are candidates for the input. If there are more than
-   `max_seq_length` of them, a random subset is drawn and kept in time order. The last item is never an input.
+  `max_seq_length` of them, a random subset is drawn and kept in time order. The last item is never an input.
 4. **Sample positives.** For each input position, one positive is drawn at random from the later positive
-   interactions. With `pos_lookahead = n` only the next `n` events are eligible. Positions with no later positive
-   get index 0 and are dropped from the loss.
+  interactions. With `pos_lookahead = n` only the next `n` events are eligible. Positions with no later positive
+  get index 0 and are dropped from the loss.
 5. **Sample negatives.** One random item per input position, drawn from items outside the user's history.
 
 `collate` pads the index tensors to the longest sequence in the batch with 0.
@@ -95,10 +95,10 @@ of memory.
 Every loss in `LOSS_CLASSES` is an `EmbedLoss` subclass. The base class does the shared steps:
 
 1. Compute logits between each query and its candidates. Most losses use a dot product. The alignment and
-   contrastive losses use cosine similarity.
+  contrastive losses use cosine similarity.
 2. Set the target to column 0 (`target_position="first"`) or the diagonal.
 3. Mask false negatives: with `mask_false_negatives`, any candidate scoring at least as high as the positive is
-   ignored.
+  ignored.
 4. Optionally keep only the `num_hard_negatives` highest-scoring negatives per row.
 
 Then each subclass reduces the logits:
