@@ -34,7 +34,7 @@ on MovieLens data, with scalable data access and experiment tracking.
 ```mermaid
 flowchart LR
     subgraph prep["1. Data prep (uv run ml_1m)"]
-        ML["MovieLens 1M zip"] --> PQ["items / users / events<br/>Parquet, per-user time split<br/>is_train / is_val / is_test / is_predict"]
+        ML["MovieLens 1M zip"] --> PQ["items / users / events Parquet<br/>per-user time split flags"]
     end
 
     subgraph train["2. Training (uv run train fit)"]
@@ -126,7 +126,7 @@ sequence. `recommend_with_query` accepts item ids or precomputed item embeddings
 
 Requirements
 
-- Python 3.12+ (the project is developed and tested on 3.12)
+- Python 3.12+ (`.python-version` pins the version used for development)
 - The repository uses `uv` to manage virtual environments and tasks.
   See `pyproject.toml` for pinned dependencies.
 
@@ -159,6 +159,15 @@ Training is implemented with PyTorch Lightning.
 uv run train fit --trainer.max_epochs 16
 ```
 
+Every option can be overridden on the command line or through `XFMR_REC_*` environment variables.
+See [docs/configuration.md](docs/configuration.md).
+
+### Evaluation and tracking
+
+Training validates every epoch on `val/retrieval_normalized_dcg` and keeps the best checkpoint. Runs are
+logged to MLflow (`mlflow.db`) and TensorBoard (`lightning_logs/`). See [docs/evaluation.md](docs/evaluation.md)
+for the metrics, evaluating a saved checkpoint and opening the tracking UIs.
+
 ### Deployment and serving
 
 The repository contains utilities to run a retrieval service from a Lightning checkpoint using BentoML.
@@ -171,6 +180,9 @@ uv run deploy --ckpt_path <path/to/checkpoint.ckpt>
 ```
 
 Without `--ckpt_path`, `deploy` runs a one-batch `fast_dev_run` fit and deploys that model instead.
+
+The service exposes `recommend_with_item_id`, `recommend_with_user_id` and `recommend_with_query`.
+See [docs/serving.md](docs/serving.md) for endpoints and example requests, and for a known `bentoml serve` issue.
 
 ### Testing
 
