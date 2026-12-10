@@ -182,7 +182,7 @@ uv run deploy --ckpt_path <path/to/checkpoint.ckpt>
 Without `--ckpt_path`, `deploy` runs a one-batch `fast_dev_run` fit and deploys that model instead.
 
 The service exposes `recommend_with_item_id`, `recommend_with_user_id` and `recommend_with_query`.
-See [docs/serving.md](docs/serving.md) for endpoints and example requests, and for a known `bentoml serve` issue.
+See [docs/serving.md](docs/serving.md) for endpoints, example requests and running the server.
 
 ### Testing
 
