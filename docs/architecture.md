@@ -63,8 +63,8 @@ flowchart LR
 so the attention mask is derived from the embeddings themselves and no separate mask has to be passed around.
 
 Training uses `token_embeddings`, one vector per position. Retrieval uses `sentence_embedding`, the pooled
-vector for the whole history. `encode(item_ids, ratings)` produces it for a list of item ids and optional aligned ratings, and drops unknown
-ids together with their ratings.
+vector for the whole history. `encode(item_ids, ratings)` produces it for a list of item ids and optional aligned
+ratings, and drops unknown ids together with their ratings.
 
 ## Building a training example
 
