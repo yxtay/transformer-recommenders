@@ -186,8 +186,8 @@ class RecommenderLightningModule(lp.LightningModule):
 
         Args:
             item_ids (list[str]): Item ids used as queries.
-            type_idx (list[int] | None, optional): Ratings aligned with
-                ``item_ids``; defaults to the model's default rating.
+            type_idx (list[int] | None, optional): Token types (ratings) aligned with
+                ``item_ids``; defaults to ``settings.default_type_id``.
             limit (int, optional): Number of results to return.
             exclude_ids (list[str] | None, optional): Item ids to
                 exclude from results.

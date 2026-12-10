@@ -138,7 +138,7 @@ def test_forward_token_type_ids(model: RecommenderModel) -> None:
     with torch.no_grad():
         default = model(item_idx)["sentence_embedding"]
         explicit = model(
-            item_idx, token_type_ids=torch.full((1, 3), settings.default_rating)
+            item_idx, token_type_ids=torch.full((1, 3), settings.default_type_id)
         )["sentence_embedding"]
         other = model(item_idx, token_type_ids=torch.tensor([[1, 2, 3]]))[
             "sentence_embedding"
@@ -156,13 +156,13 @@ def test_forward_truncates_token_type_ids(model: RecommenderModel) -> None:
     torch.testing.assert_close(out["sentence_embedding"], tail["sentence_embedding"])
 
 
-def test_encode_ratings(model: RecommenderModel) -> None:
+def test_encode_type_idx(model: RecommenderModel) -> None:
     with torch.no_grad():
         default = model.encode(["m1", "m2"])
         rated = model.encode(["m1", "m2"], [1, 2])
         with_unknown = model.encode(["m1", "unknown", "m2"], [1, 4, 2])
     assert not torch.allclose(default, rated)
-    # ratings of dropped unknown ids are dropped with them
+    # type_idx of dropped unknown ids are dropped with them
     torch.testing.assert_close(rated, with_unknown)
     with pytest.raises(ValueError, match="aligned"):
         model.encode(["m1", "m2"], [1])
@@ -182,9 +182,9 @@ def test_compute_embeds(model: RecommenderModel) -> None:
     history = torch.tensor([[1, 2, 0], [3, 4, 5]])
     pos = torch.tensor([[2, 3, 0], [4, 5, 1]])
     neg = torch.tensor([[5, 5, 0], [1, 2, 3]])
-    rating = torch.tensor([[5, 1, 0], [3, 4, 2]])
+    type_idx = torch.tensor([[5, 1, 0], [3, 4, 2]])
     with torch.no_grad():
-        out = model.compute_embeds(history, rating, pos, neg)
+        out = model.compute_embeds(history, type_idx, pos, neg)
     assert out["attention_mask"].tolist() == [[True, True, False], [True] * 3]
     # 5 valid history positions, all with a non-padding positive
     assert out["positive_mask"].all()
@@ -201,9 +201,9 @@ def test_compute_embeds_drops_padding_positives(model: RecommenderModel) -> None
     history = torch.tensor([[1, 2, 3]])
     pos = torch.tensor([[2, 3, 0]])  # last positive is padding -> dropped
     neg = torch.tensor([[4, 5, 1]])
-    rating = torch.tensor([[5, 4, 3]])
+    type_idx = torch.tensor([[5, 4, 3]])
     with torch.no_grad():
-        out = model.compute_embeds(history, rating, pos, neg)
+        out = model.compute_embeds(history, type_idx, pos, neg)
     assert out["positive_mask"].tolist() == [True, True, False]
     assert out["query_embed"].shape[0] == 2
     assert out["candidate_embed"].shape[0] == 2
@@ -241,7 +241,7 @@ def test_save_load_roundtrip(model: RecommenderModel, tmp_path: pathlib.Path) ->
             {
                 "inputs_embeds": item_embeds,
                 "attention_mask": torch.ones(1, 3).long(),
-                "token_type_ids": torch.full((1, 3), settings.default_rating),
+                "token_type_ids": torch.full((1, 3), settings.default_type_id),
             }
         )["sentence_embedding"]
     torch.testing.assert_close(actual, expected)

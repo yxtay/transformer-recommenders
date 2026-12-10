@@ -14,7 +14,7 @@ They set defaults that the config classes pick up when the process starts.
 - `XFMR_REC_METRIC_NAME` (default `val/retrieval_normalized_dcg`): Metric monitored for checkpointing and early stopping
 - `XFMR_REC_METRIC_MODE` (default `max`): `max` or `min` for the monitored metric
 - `XFMR_REC_TOP_K` (default `20`): Default number of recommendations and the metrics cutoff
-- `XFMR_REC_DEFAULT_RATING` (default `5`): Rating (token type) for items without one, such as in `recommend_with_item_id`
+- `XFMR_REC_DEFAULT_TYPE_ID` (default `5`): Rating (token type) for items without one, such as in `recommend_with_item_id`
 - `XFMR_REC_LANCE_DB_PATH` (default `lance_db`): LanceDB directory
 - `XFMR_REC_ITEMS_TABLE_NAME` / `XFMR_REC_USERS_TABLE_NAME` (default `items` / `users`): LanceDB table names
 - `XFMR_REC_TRANSFORMER_PATH` (default `transformer`): Sub-directory of the saved model that holds the transformer

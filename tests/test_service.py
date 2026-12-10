@@ -49,12 +49,12 @@ def test_select_item_embeds() -> None:
         ["a", "x", "b", "c"], items, max_seq_length=2, type_idx=[1, 2, 3, 4]
     )
     assert ids == ["b", "c"]  # unknown dropped, last 2 kept
-    assert type_idx == [3, 4]  # ratings follow their ids
+    assert type_idx == [3, 4]  # type_idx follows its ids
     assert embeds is not None
     assert embeds[:, 0].tolist() == [1, 2]
 
-    _, default_ratings, _ = select_item_embeds(["a", "b"], items, max_seq_length=2)
-    assert default_ratings == [settings.default_rating] * 2
+    _, default_type_ids, _ = select_item_embeds(["a", "b"], items, max_seq_length=2)
+    assert default_type_ids == [settings.default_type_id] * 2
 
     assert select_item_embeds(["x"], items, max_seq_length=2) == ([], [], None)
 
@@ -64,14 +64,14 @@ def test_pad_token_type_ids() -> None:
         Query(
             input_embeds=np.ones((3, DIM), dtype=np.float32), item_type_idx=[1, 2, 3]
         ),
-        Query(input_embeds=np.ones((1, DIM), dtype=np.float32)),  # default rating
+        Query(input_embeds=np.ones((1, DIM), dtype=np.float32)),  # default type id
         Query(),  # no embeds -> single row, masked out by the caller
     ]
     out = pad_token_type_ids(queries, max_seq_length=2)
     assert out.tolist() == [
         [2, 3],
-        [settings.default_rating, 0],
-        [settings.default_rating, 0],
+        [settings.default_type_id, 0],
+        [settings.default_type_id, 0],
     ]
 
     misaligned = Query(

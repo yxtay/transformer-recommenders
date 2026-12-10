@@ -346,9 +346,9 @@ class RecommenderModel(torch.nn.Module):
                 shape (batch_size, seq_len).
             item_embeds (torch.Tensor | None): Precomputed item embeddings
                 with shape (batch_size, seq_len, hidden_size).
-            token_type_ids (torch.Tensor | None): Ratings aligned with the
+            token_type_ids (torch.Tensor | None): Token types (ratings) aligned with the
                 items, shape (batch_size, seq_len), 0 for padding. Defaults
-                to ``settings.default_rating`` for every non-padding position.
+                to ``settings.default_type_id`` for every non-padding position.
 
         Returns:
             dict[str, torch.Tensor]: Dictionary output from the underlying
@@ -370,7 +370,7 @@ class RecommenderModel(torch.nn.Module):
 
         attention_mask = (input_embeds != 0).any(-1).long()
         if token_type_ids is None:
-            token_type_ids = attention_mask * settings.default_rating
+            token_type_ids = attention_mask * settings.default_type_id
         else:
             token_type_ids = token_type_ids[:, -self.max_seq_length :].to(self.device)
         features = {
@@ -386,14 +386,15 @@ class RecommenderModel(torch.nn.Module):
         """Encode a list of item IDs into their pooled sequence embedding.
 
         Item IDs not present in the configured ``id2idx`` mapping are
-        silently dropped, together with their ratings. The returned vector
+        silently dropped, together with their ``type_idx``. The returned vector
         corresponds to the pooled sentence embedding for the sequence of
         provided item IDs.
 
         Args:
             item_ids (list[str]): List of item identifier strings.
-            type_idx (list[int] | None): Ratings aligned with ``item_ids``.
-                Defaults to ``settings.default_rating`` for every item.
+            type_idx (list[int] | None): Token types (ratings) aligned with
+                ``item_ids``.
+                Defaults to ``settings.default_type_id`` for every item.
 
         Returns:
             torch.Tensor: 1D tensor with the pooled embedding for the
@@ -410,7 +411,7 @@ class RecommenderModel(torch.nn.Module):
         )
         token_type_ids = None
         if type_idx is not None:
-            type_idx = [rating for rating, k in zip(type_idx, known, strict=True) if k]
+            type_idx = [t for t, k in zip(type_idx, known, strict=True) if k]
             token_type_ids = torch.as_tensor(type_idx, device=self.device)[None, :]
         return self(item_idx[None, :], token_type_ids=token_type_ids)[
             "sentence_embedding"
@@ -428,7 +429,7 @@ class RecommenderModel(torch.nn.Module):
         Args:
             history_item_idx (torch.Tensor): Tensor of history item
                 indices with shape (batch_size, seq_len).
-            history_type_idx (torch.Tensor): Tensor of history ratings,
+            history_type_idx (torch.Tensor): Tensor of history token types (ratings),
                 used as token types, aligned with ``history_item_idx``.
             pos_item_idx (torch.Tensor): Tensor of positive item indices
                 aligned with the history positions.

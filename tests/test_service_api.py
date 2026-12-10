@@ -219,10 +219,10 @@ def test_process_query_builds_input_embeds() -> None:
     assert query.item_ids == ["2", "3"]
     assert query.input_embeds is not None
     assert query.input_embeds[:, 0].tolist() == [2.0, 3.0]
-    assert query.item_type_idx == [settings.default_rating] * 2
+    assert query.item_type_idx == [settings.default_type_id] * 2
 
 
-def test_process_query_aligns_ratings() -> None:
+def test_process_query_aligns_type_idx() -> None:
     items = {"1": item("1", 1.0), "2": item("2", 2.0), "3": item("3", 3.0)}
     service = make_service(
         item_index=async_ns(get_ids=AsyncMock(return_value=items)),
@@ -240,7 +240,7 @@ def test_process_query_aligns_ratings() -> None:
         run(service.process_query(Query(item_ids=["1", "2"], item_type_idx=[1])))
 
 
-def test_query_rejects_out_of_range_rating() -> None:
+def test_query_rejects_out_of_range_type_idx() -> None:
     with pytest.raises(ValueError, match="less than or equal"):
         Query(item_ids=["1"], item_type_idx=[6])
 

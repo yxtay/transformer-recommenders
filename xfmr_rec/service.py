@@ -41,8 +41,8 @@ class Query(bentoml.IODescriptor):
         embedding: The computed embedding for the query.
         item_ids: List of item ids to base recommendations on.
         item_texts: List of item texts to base recommendations on.
-        item_type_idx: Ratings aligned with ``item_ids`` (or the rows of
-            ``input_embeds``); defaults to ``settings.default_rating`` when omitted.
+        item_type_idx: Token types (ratings 1-5) aligned with ``item_ids`` (or the rows of
+            ``input_embeds``); defaults to ``settings.default_type_id`` when omitted.
         input_embeds: Precomputed item embeddings.
         exclude_ids: List of item ids to exclude from results.
         limit: Maximum number of results to return.
@@ -92,18 +92,18 @@ def pad_input_embeds(
 
 
 def pad_token_type_ids(queries: list[Query], max_seq_length: int) -> torch.Tensor:
-    """Right-pad each query's ratings (last ``max_seq_length``) into a batch of token types.
+    """Right-pad each query's ``item_type_idx`` (last ``max_seq_length``) into a batch of token types.
 
     Mirrors :func:`pad_input_embeds`, so both have the same shape. Queries
-    without ratings get ``settings.default_rating`` for every embedding row.
+    without ``item_type_idx`` get ``settings.default_type_id`` for every embedding row.
     """
     token_types = []
     for query in queries:
         if query.input_embeds is None:
-            token_types.append(torch.full((1,), settings.default_rating))
+            token_types.append(torch.full((1,), settings.default_type_id))
         elif query.item_type_idx is None:
             num_rows = min(len(query.input_embeds), max_seq_length)
-            token_types.append(torch.full((num_rows,), settings.default_rating))
+            token_types.append(torch.full((num_rows,), settings.default_type_id))
         elif len(query.item_type_idx) != len(query.input_embeds):
             msg = "`item_type_idx` must be aligned with `input_embeds`"
             raise BadInput(msg)
@@ -120,21 +120,21 @@ def select_item_embeds(
 ) -> tuple[list[str], list[int], np.ndarray | None]:
     """Keep known ids, truncate to the last ``max_seq_length`` and stack their embeddings.
 
-    Ratings are filtered and truncated in step with the ids; missing ratings
-    default to ``settings.default_rating``.
+    ``type_idx`` is filtered and truncated in step with the ids; if omitted it
+    defaults to ``settings.default_type_id``.
     """
     if type_idx is None:
-        type_idx = [settings.default_rating] * len(item_ids)
+        type_idx = [settings.default_type_id] * len(item_ids)
     selected = [
-        (item_id, rating)
-        for item_id, rating in zip(item_ids, type_idx, strict=True)
+        (item_id, type_id)
+        for item_id, type_id in zip(item_ids, type_idx, strict=True)
         if item_id in items
     ][-max_seq_length:]
     item_ids = [item_id for item_id, _ in selected]
     embeddings = [items[item_id].embedding for item_id in item_ids]
     return (
         item_ids,
-        [rating for _, rating in selected],
+        [type_id for _, type_id in selected],
         np.stack(embeddings) if embeddings else None,
     )
 

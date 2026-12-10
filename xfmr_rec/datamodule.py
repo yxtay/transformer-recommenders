@@ -108,14 +108,14 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         labels = example["history.label"]
         mask = [item_id in self.id2idx.index for item_id in item_ids]
         item_idx = self.id2idx[item_ids[mask]].to_numpy()
-        ratings = example["history.event_value"][mask]
+        type_idx = example["history.event_value"][mask]
         labels = labels[mask]
         # trim away events after the last positive label
         # for history with no positive, empty array is returned and filtered away later
         max_idx = np.flatnonzero(labels).max(initial=-1) + 1
         return {
             "history_item_idx": item_idx[:max_idx],
-            "history_type_idx": ratings[:max_idx],
+            "history_type_idx": type_idx[:max_idx],
             "history_label": labels[:max_idx],
         }
 
