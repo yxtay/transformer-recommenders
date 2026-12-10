@@ -57,9 +57,10 @@ from xfmr_rec.service import Service
 call_api(Service, "recommend_with_item_id", {"item_id": "1", "limit": 5})
 ```
 
-## Known issue: `bentoml serve`
+## Running the server
 
-On macOS with Python 3.14, `uv run bentoml serve xfmr_rec.service:Service` starts and reports ready, but
-every recommend call times out after 60 seconds, while `model_version` responds. The log shows lancedb's
-"fork support is experimental" warning, which suggests a deadlock in the forked workers. The same endpoints
-work through `call_api` above. This has not been tested on Linux or in the container.
+```bash
+uv run bentoml serve xfmr_rec.service:Service
+curl -X POST localhost:3000/recommend_with_item_id \
+  -H 'content-type: application/json' -d '{"item_id": "1", "limit": 5}'
+```

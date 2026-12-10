@@ -158,7 +158,7 @@ class Model:
     def embed(self, queries: list[Query]) -> list[Query]:
         """Embed a batch of queries using the SentenceTransformer."""
         inputs_embeds = pad_input_embeds(
-            queries, self.max_seq_length(), self.embed_dim
+            queries, self.model.max_seq_length, self.embed_dim
         ).to(self.model.device)
 
         attention_mask = (inputs_embeds != 0).any(-1)
