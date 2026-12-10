@@ -149,10 +149,10 @@ def test_forward_token_type_ids(model: RecommenderModel) -> None:
 
 def test_forward_truncates_token_type_ids(model: RecommenderModel) -> None:
     long_idx = torch.tensor([[1, 2, 3, 4, 5] * 8])  # 40 > max_seq_length 32
-    ratings = torch.tensor([[1, 2, 3, 4, 5] * 8])
+    type_idx = torch.tensor([[1, 2, 3, 4, 5] * 8])
     with torch.no_grad():
-        out = model(long_idx, token_type_ids=ratings)
-        tail = model(long_idx[:, -32:], token_type_ids=ratings[:, -32:])
+        out = model(long_idx, token_type_ids=type_idx)
+        tail = model(long_idx[:, -32:], token_type_ids=type_idx[:, -32:])
     torch.testing.assert_close(out["sentence_embedding"], tail["sentence_embedding"])
 
 

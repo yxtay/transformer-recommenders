@@ -178,7 +178,7 @@ class RecommenderLightningModule(lp.LightningModule):
         self,
         item_ids: list[str],
         *,
-        ratings: list[int] | None = None,
+        type_idx: list[int] | None = None,
         limit: int = 0,
         exclude_ids: list[str] | None = None,
     ) -> pa.Table:
@@ -186,7 +186,7 @@ class RecommenderLightningModule(lp.LightningModule):
 
         Args:
             item_ids (list[str]): Item ids used as queries.
-            ratings (list[int] | None, optional): Ratings aligned with
+            type_idx (list[int] | None, optional): Ratings aligned with
                 ``item_ids``; defaults to the model's default rating.
             limit (int, optional): Number of results to return.
             exclude_ids (list[str] | None, optional): Item ids to
@@ -196,7 +196,7 @@ class RecommenderLightningModule(lp.LightningModule):
             pa.Table: Search results from the items index.
         """
         assert self.model is not None
-        embedding = self.model.encode(item_ids, ratings).numpy(force=True)
+        embedding = self.model.encode(item_ids, type_idx).numpy(force=True)
         return self.items_index.search(
             embedding,
             exclude_ids=exclude_ids,
@@ -305,7 +305,7 @@ class RecommenderLightningModule(lp.LightningModule):
         """
         return self.recommend(
             row["history"]["item_id"].tolist(),
-            ratings=row["history"]["event_value"].tolist(),
+            type_idx=row["history"]["event_value"].tolist(),
             limit=self.config.top_k,
             exclude_ids=row["history"]["item_id"].tolist(),
         )

@@ -44,7 +44,7 @@ Example response from `recommend_with_item_id` (shortened):
 ```
 
 `score` is `1 - cosine distance`. `recommend_with_query` also accepts `input_embeds` (precomputed item
-embeddings) instead of `item_ids`. It also accepts `item_ratings` (integers 1-5, aligned with `item_ids` or
+embeddings) instead of `item_ids`. It also accepts `item_type_idx` (integers 1-5, aligned with `item_ids` or
 the rows of `input_embeds`); omitted ratings default to `default_rating` (5), and misaligned ones are rejected
 with a 400. `recommend_with_user_id` uses the user's stored ratings.
 

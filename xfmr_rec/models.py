@@ -381,7 +381,7 @@ class RecommenderModel(torch.nn.Module):
         return self.model(features)
 
     def encode(
-        self, item_ids: list[str], ratings: list[int] | None = None
+        self, item_ids: list[str], type_idx: list[int] | None = None
     ) -> torch.Tensor:
         """Encode a list of item IDs into their pooled sequence embedding.
 
@@ -392,7 +392,7 @@ class RecommenderModel(torch.nn.Module):
 
         Args:
             item_ids (list[str]): List of item identifier strings.
-            ratings (list[int] | None): Ratings aligned with ``item_ids``.
+            type_idx (list[int] | None): Ratings aligned with ``item_ids``.
                 Defaults to ``settings.default_rating`` for every item.
 
         Returns:
@@ -400,8 +400,8 @@ class RecommenderModel(torch.nn.Module):
                 provided item IDs.
         """
         assert self.id2idx is not None
-        if ratings is not None and len(ratings) != len(item_ids):
-            msg = "`ratings` must be aligned with `item_ids`"
+        if type_idx is not None and len(type_idx) != len(item_ids):
+            msg = "`type_idx` must be aligned with `item_ids`"
             raise ValueError(msg)
         known = [item_id in self.id2idx.index for item_id in item_ids]
         item_ids = [item_id for item_id, k in zip(item_ids, known, strict=True) if k]
@@ -409,9 +409,9 @@ class RecommenderModel(torch.nn.Module):
             self.id2idx[item_ids].to_numpy(copy=True), device=self.device
         )
         token_type_ids = None
-        if ratings is not None:
-            ratings = [rating for rating, k in zip(ratings, known, strict=True) if k]
-            token_type_ids = torch.as_tensor(ratings, device=self.device)[None, :]
+        if type_idx is not None:
+            type_idx = [rating for rating, k in zip(type_idx, known, strict=True) if k]
+            token_type_ids = torch.as_tensor(type_idx, device=self.device)[None, :]
         return self(item_idx[None, :], token_type_ids=token_type_ids)[
             "sentence_embedding"
         ][0]

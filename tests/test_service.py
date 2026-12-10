@@ -45,11 +45,11 @@ def test_select_item_embeds() -> None:
         i: ItemQuery(item_id=i, embedding=np.full(DIM, n, dtype=np.float32))
         for n, i in enumerate(["a", "b", "c"])
     }
-    ids, ratings, embeds = select_item_embeds(
-        ["a", "x", "b", "c"], items, max_seq_length=2, ratings=[1, 2, 3, 4]
+    ids, type_idx, embeds = select_item_embeds(
+        ["a", "x", "b", "c"], items, max_seq_length=2, type_idx=[1, 2, 3, 4]
     )
     assert ids == ["b", "c"]  # unknown dropped, last 2 kept
-    assert ratings == [3, 4]  # ratings follow their ids
+    assert type_idx == [3, 4]  # ratings follow their ids
     assert embeds is not None
     assert embeds[:, 0].tolist() == [1, 2]
 
@@ -61,7 +61,9 @@ def test_select_item_embeds() -> None:
 
 def test_pad_token_type_ids() -> None:
     queries = [
-        Query(input_embeds=np.ones((3, DIM), dtype=np.float32), item_ratings=[1, 2, 3]),
+        Query(
+            input_embeds=np.ones((3, DIM), dtype=np.float32), item_type_idx=[1, 2, 3]
+        ),
         Query(input_embeds=np.ones((1, DIM), dtype=np.float32)),  # default rating
         Query(),  # no embeds -> single row, masked out by the caller
     ]
@@ -73,7 +75,7 @@ def test_pad_token_type_ids() -> None:
     ]
 
     misaligned = Query(
-        input_embeds=np.ones((2, DIM), dtype=np.float32), item_ratings=[1]
+        input_embeds=np.ones((2, DIM), dtype=np.float32), item_type_idx=[1]
     )
     with pytest.raises(BadInput, match="aligned"):
         pad_token_type_ids([misaligned], max_seq_length=2)
@@ -87,7 +89,7 @@ def test_build_user_query() -> None:
     query = build_user_query(user, exclude_ids=["9"], limit=7)
     assert query.item_ids == ["1", "2", "3"]
     assert query.item_texts == ["a", "b", "c"]
-    assert query.item_ratings == [5, 1, 3]
+    assert query.item_type_idx == [5, 1, 3]
     assert query.exclude_ids == ["9"]
     assert query.limit == 7
 

@@ -219,7 +219,7 @@ def test_process_query_builds_input_embeds() -> None:
     assert query.item_ids == ["2", "3"]
     assert query.input_embeds is not None
     assert query.input_embeds[:, 0].tolist() == [2.0, 3.0]
-    assert query.item_ratings == [settings.default_rating] * 2
+    assert query.item_type_idx == [settings.default_rating] * 2
 
 
 def test_process_query_aligns_ratings() -> None:
@@ -230,19 +230,19 @@ def test_process_query_aligns_ratings() -> None:
     )
     query = run(
         service.process_query(
-            Query(item_ids=["1", "x", "2", "3"], item_ratings=[1, 2, 3, 4])
+            Query(item_ids=["1", "x", "2", "3"], item_type_idx=[1, 2, 3, 4])
         )
     )
     assert query.item_ids == ["2", "3"]
-    assert query.item_ratings == [3, 4]
+    assert query.item_type_idx == [3, 4]
 
     with pytest.raises(BadInput, match="aligned"):
-        run(service.process_query(Query(item_ids=["1", "2"], item_ratings=[1])))
+        run(service.process_query(Query(item_ids=["1", "2"], item_type_idx=[1])))
 
 
 def test_query_rejects_out_of_range_rating() -> None:
     with pytest.raises(ValueError, match="less than or equal"):
-        Query(item_ids=["1"], item_ratings=[6])
+        Query(item_ids=["1"], item_type_idx=[6])
 
 
 def test_process_query_noop_cases() -> None:
@@ -336,7 +336,7 @@ def test_recommend_with_user_id_builds_query() -> None:
     run(service.recommend_with_user_id("1", limit=7))
     query = service.recommend_with_query.await_args.args[0]
     assert query.item_ids == ["1", "2"]
-    assert query.item_ratings == [4, 2]
+    assert query.item_type_idx == [4, 2]
     assert query.limit == 7
 
 
