@@ -81,6 +81,8 @@ flowchart TD
 All losses in `losses.py` are computed and logged each step. Only `train_loss`
 is back-propagated.
 
+See [docs/architecture.md](docs/architecture.md) for the model, data sampling and losses in detail.
+
 ### Validation and retrieval
 
 The same path is used for validation, test and prediction, and again by the
