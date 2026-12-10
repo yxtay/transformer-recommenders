@@ -168,7 +168,7 @@ def test_encode_ratings(model: RecommenderModel) -> None:
         model.encode(["m1", "m2"], [1])
 
 
-def test_compute_embeds_uses_history_rating(model: RecommenderModel) -> None:
+def test_compute_embeds_uses_history_type_idx(model: RecommenderModel) -> None:
     history = torch.tensor([[1, 2, 3]])
     pos = torch.tensor([[2, 3, 4]])
     neg = torch.tensor([[4, 5, 1]])

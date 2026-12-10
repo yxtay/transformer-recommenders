@@ -32,7 +32,7 @@ NumpyStrArray = np.typing.NDArray[np.str_]
 
 class SeqExample(TypedDict):
     history_item_idx: torch.Tensor
-    history_rating: torch.Tensor
+    history_type_idx: torch.Tensor
     pos_item_idx: torch.Tensor
     neg_item_idx: torch.Tensor
     history_item_text: list[str]
@@ -42,7 +42,7 @@ class SeqExample(TypedDict):
 
 class SeqBatch(TypedDict):
     history_item_idx: torch.Tensor
-    history_rating: torch.Tensor
+    history_type_idx: torch.Tensor
     pos_item_idx: torch.Tensor
     neg_item_idx: torch.Tensor
     history_item_text: list[list[str]]
@@ -101,7 +101,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
                 ``history.event_value`` and ``history.label``.
 
         Returns:
-            A dict with keys ``history_item_idx``, ``history_rating`` and
+            A dict with keys ``history_item_idx``, ``history_type_idx`` and
             ``history_label`` containing numpy arrays.
         """
         item_ids = example["history.item_id"]
@@ -115,7 +115,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         max_idx = np.flatnonzero(labels).max(initial=-1) + 1
         return {
             "history_item_idx": item_idx[:max_idx],
-            "history_rating": ratings[:max_idx],
+            "history_type_idx": ratings[:max_idx],
             "history_label": labels[:max_idx],
         }
 
@@ -265,7 +265,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         row: dict[str, np.ndarray] = self.events_dataset[idx]
         history_item_idx = row["history_item_idx"]
         history_label = row["history_label"]
-        history_rating = row["history_rating"]
+        history_type_idx = row["history_type_idx"]
 
         sampled_indices = self.sample_sequence(history_item_idx)
         pos_item_idx = self.sample_positives(
@@ -279,7 +279,7 @@ class SeqDataset(torch_data.Dataset[SeqExample]):
         )
         return {
             "history_item_idx": torch.as_tensor(history_item_idx[sampled_indices]),
-            "history_rating": torch.as_tensor(history_rating[sampled_indices]),
+            "history_type_idx": torch.as_tensor(history_type_idx[sampled_indices]),
             "pos_item_idx": torch.as_tensor(pos_item_idx),
             "neg_item_idx": torch.as_tensor(neg_item_idx),
             "history_item_text": self.item_texts[

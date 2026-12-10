@@ -67,7 +67,7 @@ flowchart TD
 
     HIST["history_item_idx"] --> EMB
     EMB --> BERT["Decoder-only BERT, causal<br/>initialised from scratch<br/>fed via inputs_embeds"]
-    RATE["history_rating<br/>1-5, 0 = padding"] -->|token_type_ids| BERT
+    RATE["history_type_idx<br/>1-5, 0 = padding"] -->|token_type_ids| BERT
     BERT --> Q["query_embed<br/>one per history position"]
 
     POS["pos_item_idx<br/>sampled from later positive events"] --> EMB

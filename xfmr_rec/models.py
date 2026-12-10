@@ -419,7 +419,7 @@ class RecommenderModel(torch.nn.Module):
     def compute_embeds(
         self,
         history_item_idx: torch.Tensor,
-        history_rating: torch.Tensor,
+        history_type_idx: torch.Tensor,
         pos_item_idx: torch.Tensor,
         neg_item_idx: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
@@ -428,7 +428,7 @@ class RecommenderModel(torch.nn.Module):
         Args:
             history_item_idx (torch.Tensor): Tensor of history item
                 indices with shape (batch_size, seq_len).
-            history_rating (torch.Tensor): Tensor of history ratings,
+            history_type_idx (torch.Tensor): Tensor of history ratings,
                 used as token types, aligned with ``history_item_idx``.
             pos_item_idx (torch.Tensor): Tensor of positive item indices
                 aligned with the history positions.
@@ -442,7 +442,7 @@ class RecommenderModel(torch.nn.Module):
                 - ``attention_mask``: boolean mask of valid token positions
         """
         assert self.embeddings is not None
-        output = self(history_item_idx, token_type_ids=history_rating)
+        output = self(history_item_idx, token_type_ids=history_type_idx)
         attention_mask = output["attention_mask"].bool()
         # shape: (batch_size, seq_len)
         query_embed = output["token_embeddings"][attention_mask]

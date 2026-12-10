@@ -222,7 +222,7 @@ class RecommenderLightningModule(lp.LightningModule):
         assert self.loss_fns is not None
         embeds = self.model.compute_embeds(
             batch["history_item_idx"],
-            batch["history_rating"],
+            batch["history_type_idx"],
             batch["pos_item_idx"],
             batch["neg_item_idx"],
         )
