@@ -15,15 +15,17 @@ on MovieLens data, with scalable data access and experiment tracking.
   - `ml_1m.py`: MovieLens download, preprocessing and Parquet conversion.
   - `datamodule.py`: Sequential dataset and PyTorch Lightning DataModule.
   - `models.py`: Sequential transformer architecture.
-  - `losses.py`: Custom loss functions (BPR, CCL, SSM, etc.)
-  - `metrics.py`: Evaluation metrics
+  - `losses.py`: Contrastive and ranking losses (InfoNCE, NCE, alignment, contrastive, pairwise hinge and logistic),
+    selected with `train_loss`.
+  - `metrics.py`: Retrieval evaluation metrics (precision, recall, NDCG, etc.) at a fixed `top_k`
+  - `index.py`: LanceDB vector and full-text index used for retrieval in validation and serving
   - `trainer.py`: Training loop and experiment management (PyTorch Lightning)
   - `service.py`, `deploy.py`: Model serving and deployment utilities (BentoML)
 - **Data:**
   - `data/`: Raw and processed MovieLens datasets (Parquet format)
-  - `lance_db/`: LanceDB format for fast retrieval
+  - `lance_db/`: LanceDB tables built on validation, test and predict, and copied into the saved model on deploy
 - **Experiment Logs:**
-  - `lightning_logs/`, `mlruns.db`: Model checkpoints and experiment tracking (MLflow)
+  - `lightning_logs/`, `mlflow.db`: Model checkpoints and experiment tracking (TensorBoard and MLflow)
 
 ## How It Works
 
@@ -139,8 +141,9 @@ uv sync
 
 ### Data preparation
 
-This repo ships helper scripts to download and convert MovieLens
-datasets into Parquet and LanceDB formats.
+This repo ships a helper script to download MovieLens 1M and convert it into Parquet
+(`items`, `users` and `events`, with a per-user time split). The LanceDB index is built later,
+during validation and deploy.
 
 ```bash
 # fetch, extract and convert to parquet
@@ -159,21 +162,33 @@ uv run train fit --trainer.max_epochs 16
 ### Deployment and serving
 
 The repository contains utilities to run a retrieval service from a Lightning checkpoint using BentoML.
+`deploy` validates the checkpoint (which builds the LanceDB index), saves the transformer and index
+into the BentoML model store, then smoke-tests the service.
 
 ```bash
 # Deploy a model checkpoint to BentoML
 uv run deploy --ckpt_path <path/to/checkpoint.ckpt>
 ```
 
+Without `--ckpt_path`, `deploy` runs a one-batch `fast_dev_run` fit and deploys that model instead.
+
+### Testing
+
+Tests run fully offline, using tiny synthetic data and a fake sentence-transformer.
+
+```bash
+uv run pytest --cov
+```
+
 ## Entrypoints
 
-Task entrypoints are defined in `pyproject.toml` and wired to `uv` tasks.
+Entrypoints are defined as `[project.scripts]` in `pyproject.toml` and run with `uv run`.
 
 - `ml_1m`: datasets download and conversion utilities
 - `train`: transformer training workflow
 - `deploy`: transformer deploy workflow
 
-Run `uv run` (without args) to list available tasks, or inspect `pyproject.toml` for concrete command mappings.
+Run `uv run` (without args) to list available commands, or inspect `pyproject.toml` for concrete mappings.
 
 ## References
 
