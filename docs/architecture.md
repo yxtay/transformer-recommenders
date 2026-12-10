@@ -90,6 +90,20 @@ Memory grows with `M²`. At the defaults, a full batch has `M = 32 × 32 = 1024`
 1024 × 1025 × 384 ≈ 4 × 10⁸ values, roughly 1.6 GB in fp32. Lower `batch_size` or `max_seq_length` if this runs out
 of memory.
 
+## Negative sampling
+
+The negatives are uniformly random items from outside the user's history, one per input position (step 5 above).
+Every query is scored against all of the negatives in the batch, so each sampled negative is reused many times
+without computing extra embeddings. The positives of other users are not used as negatives.
+
+This differs from the usual in-batch scheme, where other users' positives serve as negatives. In-batch negatives
+follow item popularity, which can leave the model with poor resolution on long-tail items. Mixed negative sampling
+([Yang et al., 2020][mns]) combines in-batch negatives with uniform random ones to correct for that. The scheme here
+uses only the uniform random part.
+
+`num_hard_negatives` adds cheap online mining. At each step it keeps only the highest-scoring negatives for each
+query, with no periodic scoring of the whole catalogue.
+
 ## Losses
 
 Every loss in `LOSS_CLASSES` is an `EmbedLoss` subclass. The base class does the shared steps:
@@ -101,16 +115,21 @@ Every loss in `LOSS_CLASSES` is an `EmbedLoss` subclass. The base class does the
   ignored.
 4. Optionally keep only the `num_hard_negatives` highest-scoring negatives per row.
 
-Then each subclass reduces the logits:
+Then each subclass reduces the logits. The references are listed at the end of this page.
 
 - `InfoNCELoss`: softmax cross-entropy over the positive and unmasked negatives, with logits multiplied by `scale`.
-  This is the default.
+  This is the default. It is the InfoNCE objective ([van den Oord et al., 2018][cpc]) used as a sampled softmax for
+  recommendation ([Wu et al., 2022][sampled-softmax]). No correction is applied for non-uniform negatives, which is
+  acceptable here because the negatives are sampled uniformly.
 - `NCELoss`: binary cross-entropy, positive as 1 and negatives as 0.
 - `PairwiseHingeLoss` and `PairwiseLogisticLoss`: penalise negatives that score above `(1 - margin)` times the
-  positive score, with a ReLU or a softplus.
-- `AlignmentLoss`: `1 - cosine(query, positive)`.
+  positive score, with a ReLU or a softplus. With `margin = 0` the logistic version is the BPR loss
+  ([Rendle et al., 2009][bpr]) averaged over negatives, since `softplus(neg - pos)` equals `-log sigmoid(pos - neg)`.
+- `AlignmentLoss`: `1 - cosine(query, positive)`. This is the alignment term of DirectAU
+  ([Wang et al., 2022][directau]), without its uniformity term.
 - `ContrastiveLoss`: `ReLU(cosine - 1 + margin)` on negatives.
-- `AlignmentContrastiveLoss`: the sum of the two above.
+- `AlignmentContrastiveLoss`: the sum of the two above. This is the cosine contrastive loss (CCL) of SimpleX
+  ([Mao et al., 2021][simplex]), with the negative weight fixed at 1 and the margin written as `1 - margin`.
 
 All losses sum over the batch. `RecommenderLightningModule.compute_losses` logs each one as `loss/<Name>` and as
 `loss/<Name>Mean` (divided by the number of positives), but `training_step` back-propagates the summed
@@ -138,4 +157,34 @@ These are properties of the current design rather than bugs, but they affect res
 - **Inputs are a subsample.** For long histories the model sees a random, time-ordered subset of the history, not a
   contiguous window.
 - **Negatives are uniform random.** They are not popularity-weighted or mined from the index, apart from the
-  optional in-batch `num_hard_negatives` selection.
+  optional `num_hard_negatives` selection. See [negative sampling](#negative-sampling).
+
+## References
+
+Losses:
+
+- Rendle et al., 2009. [BPR: Bayesian Personalized Ranking from Implicit Feedback][bpr].
+- Mao et al., 2021. [SimpleX: A Simple and Strong Baseline for Collaborative Filtering][simplex]
+  (cosine contrastive loss).
+- Wang et al., 2022. [Towards Representation Alignment and Uniformity in Collaborative Filtering][directau]
+  (DirectAU).
+- Wu et al., 2022. [On the Effectiveness of Sampled Softmax Loss for Item Recommendation][sampled-softmax].
+- van den Oord et al., 2018. [Representation Learning with Contrastive Predictive Coding][cpc] (InfoNCE).
+- Park et al., 2023. [Toward a Better Understanding of Loss Functions for Collaborative Filtering][loss-analysis].
+- Li et al., 2023. [Revisiting Recommendation Loss Functions through Contrastive Learning][infonce-plus]
+  (InfoNCE+ and MINE+, not implemented here).
+- Rendle, 2021. [Item Recommendation from Implicit Feedback][rendle-overview] (overview).
+
+Negative sampling:
+
+- Yang et al., 2020. [Mixed Negative Sampling for Learning Two-tower Neural Networks in Recommendations][mns].
+
+[bpr]: https://arxiv.org/abs/1205.2618
+[simplex]: https://arxiv.org/abs/2109.12613
+[directau]: https://arxiv.org/abs/2206.12811
+[sampled-softmax]: https://arxiv.org/abs/2201.02327
+[cpc]: https://arxiv.org/abs/1807.03748
+[loss-analysis]: https://arxiv.org/abs/2308.06091
+[infonce-plus]: https://arxiv.org/abs/2312.08520
+[rendle-overview]: https://arxiv.org/abs/2101.08769
+[mns]: https://dl.acm.org/doi/10.1145/3366424.3386195
