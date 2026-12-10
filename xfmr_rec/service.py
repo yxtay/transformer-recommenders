@@ -18,8 +18,8 @@ from xfmr_rec.settings import settings
 NumpyArrayType = Annotated[
     np.ndarray[tuple[int], np.dtype[np.float32]], DType("float32")
 ]
-# bounded because ratings index the token type embeddings
-Rating = Annotated[int, pydantic.Field(ge=1, le=5)]
+# bounded because type indices index the token type embeddings
+TypeIdx = Annotated[int, pydantic.Field(ge=1, le=5)]
 MODEL_NAME = "xfmr_rec"
 
 
@@ -31,7 +31,7 @@ def prefix_row(row: dict[str, Any], prefix: str) -> dict[str, Any]:
 class Activity(pydantic.BaseModel):
     item_id: list[str]
     item_text: list[str]
-    event_value: list[Rating]
+    event_value: list[TypeIdx]
 
 
 class Query(bentoml.IODescriptor):
@@ -51,7 +51,7 @@ class Query(bentoml.IODescriptor):
     embedding: NumpyArrayType | None = None
     item_ids: list[str] | None = None
     item_texts: list[str] | None = None
-    item_type_idx: list[Rating] | None = None
+    item_type_idx: list[TypeIdx] | None = None
     input_embeds: NumpyArrayType | None = None
     exclude_ids: list[str] | None = None
     limit: int = settings.top_k
