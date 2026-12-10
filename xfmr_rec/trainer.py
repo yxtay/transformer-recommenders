@@ -350,7 +350,7 @@ class RecommenderLightningModule(lp.LightningModule):
     def state_dict(self, *args: object, **kwargs: object) -> dict[str, torch.Tensor]:
         """Return the module state dict with large embedding weights removed.
 
-        The SeqEmbedded model stores a potentially large `model.embeddings`
+        The ``RecommenderModel`` stores a potentially large `model.embeddings`
         weight that is intentionally omitted from the Lightning checkpoint
         state to reduce checkpoint size; this helper removes that entry if
         present.
