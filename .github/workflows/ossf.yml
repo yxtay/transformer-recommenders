@@ -13,4 +13,4 @@ jobs:
       contents: read
       id-token: write
       security-events: write
-    uses: yxtay/.github/.github/workflows/ossf.yml@56171aae5e9fe0ceb4e61c5a916bfd02fef8bb05 # main
+    uses: yxtay/.github/.github/workflows/ossf.yml@55afff69e6315ba7fc882bf9f3896da89a42e994 # main
